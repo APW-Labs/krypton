@@ -89,7 +89,7 @@ public final class VaultKeys {
         if (ops != OPS || mem != MEM) {
             throw new Damaged(null); // no downgrade, no memory bomb
         }
-        byte[] salt = new byte[10];
+        byte[] salt = new byte[16];
         byte[] outer = new byte[in.remaining() - 16];
         in.get(salt);
         in.get(outer);
