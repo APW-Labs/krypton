@@ -1,34 +1,23 @@
+@file:OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+
 package org.apwlabs.krypton.ui.theme
 
 import androidx.compose.material3.Typography
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.*
+import org.apwlabs.krypton.R
 
-// Set of Material typography styles to start with
+private fun face(w: Int) = Font(
+    R.font.atkinson,
+    FontWeight(w),
+    variationSettings = FontVariation.Settings(FontVariation.weight(w))
+)
+
+private val Atkinson = FontFamily(face(400), face(500), face(700))
+private val base = Typography()
 val Typography = Typography(
-    bodyLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp
-    )
-    /* Other default text styles to override
-    titleLarge = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Normal,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = FontFamily.Default,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
-    )
-    */
+    headlineMedium = base.headlineMedium.copy(fontFamily = Atkinson, fontWeight = FontWeight.Bold),
+    titleLarge = base.titleLarge.copy(fontFamily = Atkinson, fontWeight = FontWeight.Bold),
+    bodyLarge = base.bodyLarge.copy(fontFamily = Atkinson),
+    bodyMedium = base.bodyMedium.copy(fontFamily = Atkinson),
+    labelLarge = base.labelLarge.copy(fontFamily = Atkinson, fontWeight = FontWeight.Bold),
 )
