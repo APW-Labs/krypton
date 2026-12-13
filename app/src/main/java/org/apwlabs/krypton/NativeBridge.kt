@@ -2,7 +2,7 @@ package org.apwlabs.krypton
 
 object NativeBridge {
     init {
-        System.loadLibrary("krypton")
+        System.loadLibrary("vaultnative")
     }
 
     external fun ping(): Int
