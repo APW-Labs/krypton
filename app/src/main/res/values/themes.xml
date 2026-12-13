@@ -2,4 +2,9 @@
 <resources>
 
     <style name="Theme.Krypton" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <style name="Theme.Krypton.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.Krypton</item>
+    </style>
 </resources>
