@@ -147,5 +147,10 @@ class VaultViewModel(
         }
     }
 
+    fun turnOffBiometrics() {
+        keys.disableBiometric();
+        biometricOn = false;
+    }
+
     override fun onCleared() = lock()
 }
