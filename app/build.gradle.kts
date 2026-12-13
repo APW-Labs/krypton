@@ -53,6 +53,8 @@ android {
 }
 
 dependencies {
+    implementation(libs.sqlcipher.android)
+    implementation(libs.androidx.sqlite)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.biometric)
     implementation(platform(libs.androidx.compose.bom))
