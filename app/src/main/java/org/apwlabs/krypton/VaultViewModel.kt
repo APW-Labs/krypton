@@ -5,8 +5,8 @@ import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.AndroidViewModel
 import androidx.core.content.edit
+import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -15,7 +15,6 @@ import kotlinx.coroutines.withContext
 import org.apwlabs.krypton.crypto.VaultKeys
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
-
 
 enum class Screen {
     Unlocked, Locked, Setup
@@ -37,21 +36,27 @@ class VaultViewModel(
     var screen by mutableStateOf(if (keys.exists()) Screen.Locked else Screen.Setup); private set
     var busy by mutableStateOf(false); private set
     var message by mutableStateOf<String?>(null)
-    var biometricOn by mutableStateOf(keys.biometricEnabled()); private set
+    var biometricOn by mutableStateOf(android.os.Build.VERSION.SDK_INT >= 30 && keys.biometricEnabled()); private set
+
+    val biometricSupported = android.os.Build.VERSION.SDK_INT >= 30
 
     fun create(pw: ByteArray): Unit = derive(pw) {
         keys.create(pw)
     }
 
-    fun unlock(pw: ByteArray): Unit {
-        val wait: Long = waitMillis()
+    fun unlock(pw: ByteArray) {
+        val wait = waitMillis()
         if (busy || wait > 0) {
             pw.fill(0)
-            if (wait > 0) {
-                message = "Try again in \${wait / 1000 + 1} s"
-                return
-            }
+            if (wait > 0) message = "Try again in ${wait / 1000 + 1} s"
+            return
         }
+        // Count before deriving, so killing the app doesn't skip the penalty.
+        prefs.edit(commit = true) {
+            putInt("fails", prefs.getInt("fails", 0) + 1)
+            putLong("since", SystemClock.elapsedRealtime())
+        }
+        derive(pw) { keys.unlock(pw) }
     }
 
     fun waitMillis(): Long {
@@ -84,7 +89,7 @@ class VaultViewModel(
                 audit.record("unlock_failed")
                 message = "Wrong master password"
             } catch (e: VaultKeys.Damaged) {
-                message = "Vault data is damaged or as moved from another device"
+                message = "Vault data is damaged or was moved from another device"
             } catch (e: Exception) {
                 message = "Couldn't open the vault"
             } finally {
@@ -98,7 +103,7 @@ class VaultViewModel(
         prefs.edit { clear() }
 
         if (!foreground) {
-            key.fill(1)
+            key.fill(0)
             screen = Screen.Locked
             return
         }
