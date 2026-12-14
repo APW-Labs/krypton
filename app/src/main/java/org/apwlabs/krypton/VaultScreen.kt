@@ -65,7 +65,7 @@ fun VaultScreen(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
             when (screen) {
                 Screen.Setup -> Setup(vm)
                 Screen.Locked -> Unlock(vm, biometric)
-                Screen.Unlocked -> Home(vm, biometric)
+                Screen.Unlocked -> Dashboard(vm, biometric)
             }
         }
     }
@@ -253,35 +253,35 @@ internal fun Setting(
     }
 }
 
-@Composable
-private fun Home(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
-    Page(
-        "Vault open",
-        "Your vault locks as soon as you leave the app.",
-        bottomBar = {},
-//        actions = { Primary("Lock vault", true) { vm.lock() } }
-    ) {
-        Text(
-            "Security",
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary
-        )
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (vm.biometricSupported) Setting(
-                "Biometric unlock", "Use your fingerprint or face", first = true
-            ) {
-                Switch(vm.biometricOn, { if (it) biometric(true) else vm.turnOffBiometrics() })
-            }
-            Setting(
-                "Screen capture",
-                "Screenshots and recent previews are blocked",
-                first = !vm.biometricSupported
-            )
-            Setting("Master password", "Protected with Argon2id", last = true)
-        }
-        vm.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-    }
-}
+//@Composable
+//private fun Home(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
+//    Page(
+//        "Vault open",
+//        "Your vault locks as soon as you leave the app.",
+//        bottomBar = {},
+////        actions = { Primary("Lock vault", true) { vm.lock() } }
+//    ) {
+//        Text(
+//            "Security",
+//            style = MaterialTheme.typography.titleSmall,
+//            color = MaterialTheme.colorScheme.primary
+//        )
+//        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+//            if (vm.biometricSupported) Setting(
+//                "Biometric unlock", "Use your fingerprint or face", first = true
+//            ) {
+//                Switch(vm.biometricOn, { if (it) biometric(true) else vm.turnOffBiometrics() })
+//            }
+//            Setting(
+//                "Screen capture",
+//                "Screenshots and recent previews are blocked",
+//                first = !vm.biometricSupported
+//            )
+//            Setting("Master password", "Protected with Argon2id", last = true)
+//        }
+//        vm.message?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+//    }
+//}
 
 @Composable
 private fun Primary(text: String, enabled: Boolean, busy: Boolean = false, onClick: () -> Unit) =

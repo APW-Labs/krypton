@@ -9,10 +9,12 @@ import androidx.core.content.edit
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.apwlabs.krypton.crypto.VaultKeys
+import org.apwlabs.krypton.data.VaultIndex
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 
@@ -39,6 +41,14 @@ class VaultViewModel(
     var biometricOn by mutableStateOf(android.os.Build.VERSION.SDK_INT >= 30 && keys.biometricEnabled()); private set
 
     val biometricSupported = android.os.Build.VERSION.SDK_INT >= 30
+
+    var index by mutableStateOf<VaultIndex?>(null); private set
+    private var idle: Job? = null
+
+    fun touch() {
+        idle?.cancel()
+
+    }
 
     fun create(pw: ByteArray): Unit = derive(pw) {
         keys.create(pw)
@@ -108,12 +118,17 @@ class VaultViewModel(
             return
         }
 
+        index = VaultIndex(getApplication<Application>(), key)
         vmk = key
         screen = Screen.Unlocked
         audit.record("unlocked")
+        touch()
     }
 
     fun lock(): Unit {
+        idle?.cancel()
+        index?.close()
+        index = null
         vmk?.fill(0)
         vmk = null
         message = null
