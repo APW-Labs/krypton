@@ -23,6 +23,7 @@ class VaultIndex(context: Context, vmk: ByteArray) : AutoCloseable {
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY, kind INTEGER NOT NULL, " + "title TEXT NOT NULL, tags TEXT NOT NULL DEFAULT '', updated INTEGER NOT NULL)"
         )
+        db.execSQL("CREATE TABLE IF NOT EXISTS secrets(item_id INTEGER PRIMARY KEY, blob BLOB NOT NULL)")
     }
 
     fun counts(): Map<Kind, Int> =
@@ -43,14 +44,32 @@ class VaultIndex(context: Context, vmk: ByteArray) : AutoCloseable {
         }
     }
 
-    fun add(kind: Kind, title: String, tags: String): Unit {
-        db.insert("items", null, ContentValues().apply {
+    fun add(kind: Kind, title: String, tags: String): Long =
+        db.insertOrThrow("items", null, ContentValues().apply {
             put("kind", kind.ordinal)
             put("title", title)
             put("tags", tags)
             put("updated", System.currentTimeMillis())
         })
+
+    fun addWithSecret(kind: Kind, title: String, tags: String, seal: (Long) -> ByteArray) {
+        db.beginTransaction()
+        try {
+            val id = add(kind, title, tags)
+            db.insertOrThrow(
+                "secrets",
+                null,
+                ContentValues().apply { put("item_id", id); put("blob", seal(id)) })
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
     }
+
+    fun secret(id: Long): ByteArray? =
+        db.rawQuery("SELECT blob FROM secrets WHERE item_id = ?", arrayOf(id.toString())).use { c ->
+            if (c.moveToFirst()) c.getBlob(0) else null
+        }
 
     override fun close() {
         db.close()

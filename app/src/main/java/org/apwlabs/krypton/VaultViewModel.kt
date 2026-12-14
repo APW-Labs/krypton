@@ -13,7 +13,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.apwlabs.krypton.crypto.ItemCrypto
 import org.apwlabs.krypton.crypto.VaultKeys
+import org.apwlabs.krypton.data.Credentials
+import org.apwlabs.krypton.data.Kind
 import org.apwlabs.krypton.data.VaultIndex
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
@@ -165,6 +168,26 @@ class VaultViewModel(
     fun turnOffBiometrics() {
         keys.disableBiometric();
         biometricOn = false;
+    }
+
+    fun savePassword(title: String, tags: String, entry: Credentials) {
+        val plain = entry.pack()
+        try {
+            val key = vmk ?: return
+            index?.addWithSecret(Kind.Password, title, tags) { id ->
+                ItemCrypto.encrypt(key, Kind.Password.ordinal, id, plain)
+            }
+        } finally {
+            plain.fill(0)
+            entry.wipe()
+        }
+    }
+
+    fun reveal(id: Long): Credentials? {
+        val key = vmk ?: return null
+        val blob = index?.secret(id) ?: return null
+        val plain = ItemCrypto.decrypt(key, Kind.Password.ordinal, id, blob)
+        return try { Credentials.unpack(plain) } finally { plain.fill(0) }
     }
 
     override fun onCleared() = lock()
