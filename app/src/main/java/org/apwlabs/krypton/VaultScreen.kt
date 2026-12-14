@@ -51,7 +51,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import java.nio.CharBuffer
 
-private fun TextFieldState.utf8(): ByteArray {
+internal fun TextFieldState.utf8(): ByteArray {
     val buf = Charsets.UTF_8.newEncoder().encode(CharBuffer.wrap(text))
     return ByteArray(buf.remaining()).also { buf.get(it); if (buf.hasArray()) buf.array().fill(0) }
 }

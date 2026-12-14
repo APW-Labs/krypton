@@ -7,6 +7,7 @@ package org.apwlabs.krypton
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,7 +29,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -38,11 +42,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
@@ -63,6 +69,9 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import org.apwlabs.krypton.crypto.PasswordGenerator
+import org.apwlabs.krypton.data.Credentials
+import org.apwlabs.krypton.data.Item
 import org.apwlabs.krypton.data.Kind
 import org.apwlabs.krypton.ui.theme.colors
 
@@ -74,7 +83,6 @@ private val Kind.icon
         Kind.Document -> R.drawable.ic_document
     }
 private val tileOrder = listOf(Kind.Password, Kind.Card, Kind.Link, Kind.Document)
-
 private val privateKeyboard =
     KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password)
 
@@ -85,6 +93,7 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
     val search = rememberTextFieldState()
     var filter by remember { mutableStateOf<Kind?>(null) }
     var adding by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<Item?>(null) }
     var version by remember { mutableIntStateOf(0) }
     val query = search.text.toString().trim()
     val counts = remember(version) { index.counts() }
@@ -95,16 +104,16 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
     Scaffold(modifier = Modifier.nestedScroll(scroll.nestedScrollConnection), topBar = {
         LargeTopAppBar(
             title = { Text("Krypton") }, actions = {
-                IconButton(onClick = vm::lock) {
-                    Icon(
-                        painterResource(R.drawable.ic_lock_outline),
-                        "Lock vault",
-                        Modifier.size(20.dp, 24.dp)
-                    )
-                }
-            }, expandedHeight = 128.dp, colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = colors.surface, scrolledContainerColor = colors.surface
-            ), scrollBehavior = scroll
+            IconButton(onClick = vm::lock) {
+                Icon(
+                    painterResource(R.drawable.ic_lock_outline),
+                    "Lock vault",
+                    Modifier.size(20.dp, 24.dp)
+                )
+            }
+        }, expandedHeight = 128.dp, colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = colors.surface, scrolledContainerColor = colors.surface
+        ), scrollBehavior = scroll
         )
     }, floatingActionButton = {
         ExtendedFloatingActionButton(
@@ -161,7 +170,8 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                     results.forEach { item ->
                         key(item.id) {
                             val (container, content) = item.kind.colors()
-                            Entry(item.title, item.tags.ifEmpty { item.kind.label }, leading = {
+                            Entry(
+                                item.title, item.tags.ifEmpty { item.kind.label }, leading = {
                                 Box(
                                     Modifier
                                         .size(40.dp)
@@ -175,7 +185,10 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                                         content
                                     )
                                 }
-                            })
+                            }, onClick = if (item.kind == Kind.Password) ({
+                                selected = item
+                            }) else null
+                            )
                         }
                     }
                 }
@@ -196,9 +209,8 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
         }
     }
 
-    if (adding) AddSheet(onDismiss = { adding = false }, onTouch = vm::touch) { kind, title, tags ->
-        index.add(kind, title, tags); version++; adding = false
-    }
+    if (adding) AddSheet(vm, onDismiss = { adding = false }) { version++; adding = false }
+    selected?.let { PasswordSheet(vm, it) { selected = null } }
 }
 
 @Composable
@@ -227,19 +239,22 @@ private fun Tile(
 }
 
 @Composable
-private fun AddSheet(
-    onDismiss: () -> Unit, onTouch: () -> Unit, onSave: (Kind, String, String) -> Unit
-) {
+private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> Unit) {
     var kind by remember { mutableStateOf(Kind.Password) }
     val title = rememberTextFieldState()
     val tags = rememberTextFieldState()
-    LaunchedEffect(title.text.toString(), tags.text.toString(), kind) { onTouch() }
+    val user = remember { TextFieldState() }
+    val password = remember { TextFieldState() }
+    LaunchedEffect(
+        title.text.toString(), tags.text.toString(), user.text.length, password.text.length
+    ) { vm.touch() }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
+        NoAutofill()
         Column(
             Modifier
                 .verticalScroll(rememberScrollState())
-                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp), Arrangement.spacedBy(16.dp)
+                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp), Arrangement.spacedBy(12.dp)
         ) {
             Text("Add item", style = MaterialTheme.typography.headlineSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -260,12 +275,38 @@ private fun AddSheet(
                 keyboardOptions = privateKeyboard,
                 lineLimits = TextFieldLineLimits.SingleLine
             )
+            if (kind == Kind.Password) {
+                OutlinedTextField(
+                    user,
+                    Modifier.fillMaxWidth(),
+                    label = { Text("Username") },
+                    keyboardOptions = privateKeyboard,
+                    lineLimits = TextFieldLineLimits.SingleLine
+                )
+                OutlinedSecureTextField(
+                    password,
+                    Modifier.fillMaxWidth(),
+                    label = { Text("Password") },
+                    textObfuscationMode = TextObfuscationMode.Hidden
+                )
+                TextButton(onClick = {
+                    val chars = PasswordGenerator.generate(20)
+                    password.setTextAndPlaceCursorAtEnd(String(chars))
+                    chars.fill(' ')
+                }) { Text("Generate strong password") }
+            }
             Button(
                 onClick = {
-                    onSave(
-                        kind, title.text.toString().trim(), tags.text.toString().trim()
+                    val name = title.text.toString().trim()
+                    val labels = tags.text.toString().trim()
+                    if (kind == Kind.Password) vm.savePassword(
+                        name, labels, Credentials(user.utf8(), password.utf8())
                     )
-                }, modifier = Modifier.align(Alignment.End), enabled = title.text.isNotBlank()
+                    else vm.index?.add(kind, name, labels)
+                    onSaved()
+                },
+                modifier = Modifier.align(Alignment.End),
+                enabled = title.text.isNotBlank() && (kind != Kind.Password || password.text.isNotEmpty())
             ) { Text("Save") }
         }
     }
@@ -288,11 +329,13 @@ private fun Entry(
     title: String,
     summary: String,
     leading: (@Composable () -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null
+    trailing: (@Composable () -> Unit)? = null,
+    onClick: (() -> Unit)? = null
 ) = Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(4.dp)) {
     Row(
         Modifier
             .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .heightIn(min = 72.dp)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         Arrangement.spacedBy(16.dp),
