@@ -250,6 +250,8 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
     val user = remember { TextFieldState() }
     val password = remember { TextFieldState() }
     var generating by remember { mutableStateOf(false) }
+    val website = remember { TextFieldState() }
+    val notes = remember { TextFieldState() }
 
     LaunchedEffect(
         title.text.toString(), tags.text.toString(), user.text.length, password.text.length
@@ -295,6 +297,19 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
                     label = { Text("Password") },
                     textObfuscationMode = TextObfuscationMode.Hidden
                 )
+                OutlinedTextField(
+                    website,
+                    Modifier.fillMaxWidth(),
+                    label = { Text("Website") },
+                    keyboardOptions = privateKeyboard,
+                    lineLimits = TextFieldLineLimits.SingleLine
+                )
+                OutlinedTextField(
+                    notes,
+                    Modifier.fillMaxWidth(),
+                    label = { Text("Notes") },
+                    keyboardOptions = privateKeyboard
+                )
                 TextButton(onClick = {
                     val chars = PasswordGenerator.generate(20)
                     password.setTextAndPlaceCursorAtEnd(String(chars))
@@ -306,7 +321,9 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
                     val name = title.text.toString().trim()
                     val labels = tags.text.toString().trim()
                     if (kind == Kind.Password) vm.savePassword(
-                        name, labels, Credentials(user.utf8(), password.utf8())
+                        name,
+                        labels,
+                        Credentials(user.utf8(), password.utf8(), website.utf8(), notes.utf8())
                     )
                     else vm.index?.add(kind, name, labels)
                     onSaved()

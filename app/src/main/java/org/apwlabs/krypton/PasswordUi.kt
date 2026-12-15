@@ -34,17 +34,17 @@ fun PasswordTiles(text: String?, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        (text?.toList() ?: List(12) { '•' }).forEach { ch ->
+        (text?.toList() ?: List(16) { '•' }).forEach { ch ->
             val (bg, fg) = when {
                 text == null -> c.surfaceContainerHighest to c.onSurfaceVariant
                 ch.isDigit() -> c.primaryContainer to c.onPrimaryContainer
                 ch.isLetter() -> c.surfaceContainerHighest to c.onSurface
-                else -> c.tertiaryContainer to c.onTertiaryContainer
+                else -> c.tertiary to c.onTertiary
             }
             val fill by animateColorAsState(bg, label = "tile")
             Box(
                 modifier = Modifier
-                    .size(36.dp, 44.dp)
+                    .size(32.dp, 40.dp)
                     .background(fill, RoundedCornerShape(10.dp)),
                 contentAlignment = Alignment.Center
             ) {
@@ -52,7 +52,7 @@ fun PasswordTiles(text: String?, modifier: Modifier = Modifier) {
                     text = ch.toString(),
                     color = fg,
                     fontFamily = FontFamily.Monospace,
-                    fontSize = 20.sp
+                    fontSize = 18.sp
                 )
             }
         }
