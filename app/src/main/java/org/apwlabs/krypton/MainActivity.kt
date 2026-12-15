@@ -13,6 +13,7 @@ import androidx.biometric.BiometricManager.Authenticators.BIOMETRIC_STRONG
 import androidx.biometric.BiometricPrompt
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +42,10 @@ class MainActivity : FragmentActivity() {
                 val dark = SystemBarStyle.dark(Color.TRANSPARENT)
                 if (splash) enableEdgeToEdge(dark, dark) else enableEdgeToEdge()
             }
-            KryptonTheme {
+            val dark = when (vm.settings[Pref.Theme]) {
+                1 -> false; 2 -> true; else -> isSystemInDarkTheme()
+            }
+            KryptonTheme(dark, vm.settings.flag(Pref.Dynamic)) {
                 Crossfade(splash, animationSpec = tween(600), label = "launch") {
                     if (it) SplashScreen { splash = false } else VaultScreen(vm, ::biometric)
                 }

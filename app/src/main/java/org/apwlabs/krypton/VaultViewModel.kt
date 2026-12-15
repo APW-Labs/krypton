@@ -11,15 +11,18 @@ import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.apwlabs.krypton.crypto.ItemCrypto
 import org.apwlabs.krypton.crypto.VaultKeys
 import org.apwlabs.krypton.data.Credentials
+import org.apwlabs.krypton.data.Item
 import org.apwlabs.krypton.data.Kind
 import org.apwlabs.krypton.data.VaultIndex
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
+import kotlin.time.Duration.Companion.milliseconds
 
 enum class Screen {
     Unlocked, Locked, Setup
@@ -27,6 +30,12 @@ enum class Screen {
 
 fun interface AuditHook {
     fun record(event: String): Unit
+}
+
+sealed interface Page {
+    data object Home : Page
+    data object Settings : Page
+    data class Password(val item: Item) : Page
 }
 
 class VaultViewModel(
@@ -42,7 +51,8 @@ class VaultViewModel(
     var busy by mutableStateOf(false); private set
     var message by mutableStateOf<String?>(null)
     var biometricOn by mutableStateOf(android.os.Build.VERSION.SDK_INT >= 30 && keys.biometricEnabled()); private set
-
+    val settings = AppSettings(app)
+    var page by mutableStateOf<Page>(Page.Home)
     val biometricSupported = android.os.Build.VERSION.SDK_INT >= 30
 
     var index by mutableStateOf<VaultIndex?>(null); private set
@@ -50,7 +60,10 @@ class VaultViewModel(
 
     fun touch() {
         idle?.cancel()
-
+        if (vmk != null) idle = viewModelScope.launch {
+            delay((settings[Pref.AutoLock] * 1000L).milliseconds)
+            lock()
+        }
     }
 
     fun create(pw: ByteArray): Unit = derive(pw) {
@@ -64,7 +77,6 @@ class VaultViewModel(
             if (wait > 0) message = "Try again in ${wait / 1000 + 1} s"
             return
         }
-        // Count before deriving, so killing the app doesn't skip the penalty.
         prefs.edit(commit = true) {
             putInt("fails", prefs.getInt("fails", 0) + 1)
             putLong("since", SystemClock.elapsedRealtime())
@@ -135,6 +147,7 @@ class VaultViewModel(
         vmk?.fill(0)
         vmk = null
         message = null
+        page = Page.Home
 
         if (screen == Screen.Unlocked) {
             screen = Screen.Locked

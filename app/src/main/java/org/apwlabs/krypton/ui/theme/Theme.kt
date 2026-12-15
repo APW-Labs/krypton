@@ -14,10 +14,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
-fun KryptonTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
+fun KryptonTheme(
+    dark: Boolean = isSystemInDarkTheme(), dynamic: Boolean = true, content: @Composable () -> Unit
+) {
     val context = LocalContext.current
     val colors = when {
-        Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(
+        dynamic && Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(
             context
         )
 
@@ -25,6 +27,9 @@ fun KryptonTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () 
         else -> expressiveLightColorScheme()
     }
     MaterialExpressiveTheme(
-        colorScheme = colors, motionScheme = MotionScheme.expressive(), content = content
+        colorScheme = colors,
+        motionScheme = MotionScheme.expressive(),
+        typography = AppTypography,
+        content = content
     )
 }

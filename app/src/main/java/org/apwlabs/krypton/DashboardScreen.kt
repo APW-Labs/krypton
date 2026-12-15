@@ -71,7 +71,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.apwlabs.krypton.crypto.PasswordGenerator
 import org.apwlabs.krypton.data.Credentials
-import org.apwlabs.krypton.data.Item
 import org.apwlabs.krypton.data.Kind
 import org.apwlabs.krypton.ui.theme.colors
 
@@ -93,7 +92,7 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
     val search = rememberTextFieldState()
     var filter by remember { mutableStateOf<Kind?>(null) }
     var adding by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf<Item?>(null) }
+//    var selected by remember { mutableStateOf<Item?>(null) }
     var version by remember { mutableIntStateOf(0) }
     val query = search.text.toString().trim()
     val counts = remember(version) { index.counts() }
@@ -104,6 +103,11 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
     Scaffold(modifier = Modifier.nestedScroll(scroll.nestedScrollConnection), topBar = {
         LargeTopAppBar(
             title = { Text("Krypton") }, actions = {
+            IconButton(onClick = {
+                vm.page = Page.Settings
+            }) {
+                Icon(painterResource(R.drawable.ic_settings), "Settings")
+            }
             IconButton(onClick = vm::lock) {
                 Icon(
                     painterResource(R.drawable.ic_lock_outline),
@@ -186,7 +190,7 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                                     )
                                 }
                             }, onClick = if (item.kind == Kind.Password) ({
-                                selected = item
+                                vm.page = Page.Password(item)
                             }) else null
                             )
                         }
@@ -210,7 +214,7 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
     }
 
     if (adding) AddSheet(vm, onDismiss = { adding = false }) { version++; adding = false }
-    selected?.let { PasswordSheet(vm, it) { selected = null } }
+//    selected?.let { PasswordSheet(vm, it) { selected = null } }
 }
 
 @Composable
@@ -245,6 +249,8 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
     val tags = rememberTextFieldState()
     val user = remember { TextFieldState() }
     val password = remember { TextFieldState() }
+    var generating by remember { mutableStateOf(false) }
+
     LaunchedEffect(
         title.text.toString(), tags.text.toString(), user.text.length, password.text.length
     ) { vm.touch() }
@@ -308,12 +314,16 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
                 modifier = Modifier.align(Alignment.End),
                 enabled = title.text.isNotBlank() && (kind != Kind.Password || password.text.isNotEmpty())
             ) { Text("Save") }
+            if (generating) GeneratorDialog(vm.settings, { generating = false }) { chars ->
+                password.setTextAndPlaceCursorAtEnd(String(chars)); chars.fill(' '); generating =
+                false
+            }
         }
     }
 }
 
 @Composable
-private fun Header(text: String) = Text(
+internal fun Header(text: String) = Text(
     text,
     Modifier.padding(start = 16.dp, top = 24.dp, bottom = 12.dp),
     MaterialTheme.colorScheme.primary,
@@ -321,11 +331,11 @@ private fun Header(text: String) = Text(
 )
 
 @Composable
-private fun Group(content: @Composable ColumnScope.() -> Unit) =
+internal fun Group(content: @Composable ColumnScope.() -> Unit) =
     Column(Modifier.clip(RoundedCornerShape(24.dp)), Arrangement.spacedBy(2.dp), content = content)
 
 @Composable
-private fun Entry(
+internal fun Entry(
     title: String,
     summary: String,
     leading: (@Composable () -> Unit)? = null,
