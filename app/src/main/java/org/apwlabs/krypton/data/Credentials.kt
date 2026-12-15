@@ -4,27 +4,33 @@ import java.nio.ByteBuffer
 
 class Credentials(
     val user: ByteArray,
-    val password: ByteArray
+    val password: ByteArray,
+    val website: ByteArray = ByteArray(0),
+    val notes: ByteArray = ByteArray(0)
 ) {
-    fun pack(): ByteArray =
-        ByteBuffer.allocate(4 + user.size + password.size)
-            .putInt(user.size)
-            .put(user)
-            .put(password)
-            .array()
+    private val all get() = listOf(user, password, website, notes)
 
-    fun wipe() {
-        user.fill(0)
-        password.fill(0)
+    fun pack(): ByteArray {
+        val out = ByteBuffer.allocate(1 + all.sumOf { 4 + it.size }).put(2.toByte())
+        all.forEach { out.putInt(it.size).put(it) }
+        return out.array()
     }
+
+    fun wipe() = all.forEach { it.fill(0) }
 
     companion object {
         fun unpack(plain: ByteArray): Credentials {
-            val buffer = ByteBuffer.wrap(plain)
-            val user = ByteArray(buffer.int).also { buffer.get(it) }
-            val password = ByteArray(buffer.remaining()).also { buffer.get(it) }
-
-            return Credentials(user, password)
+            val b = ByteBuffer.wrap(plain)
+            if (plain[0].toInt() != 2) {
+                val user = ByteArray(b.int).also { b.get(it) }
+                return Credentials(
+                    user = user, password = ByteArray(b.remaining()).also { b.get(it) })
+            }
+            b.get()
+            fun field() = ByteArray(b.int).also { b.get(it) }
+            return Credentials(
+                user = field(), password = field(), website = field(), notes = field()
+            )
         }
     }
 }

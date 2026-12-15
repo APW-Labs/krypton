@@ -9,7 +9,14 @@ import javax.crypto.spec.SecretKeySpec
 
 enum class Kind(val label: String) { Link("Links"), Password("Passwords"), Card("Cards"), Document("Documents") }
 
-data class Item(val id: Long, val kind: Kind, val title: String, val tags: String)
+data class Item(
+    val id: Long,
+    val kind: Kind,
+    val title: String,
+    val tags: String,
+    val created: Long = 0L,
+    val updated: Long = 0L
+)
 
 class VaultIndex(context: Context, vmk: ByteArray) : AutoCloseable {
     private val key = rawKey(vmk)
@@ -24,6 +31,10 @@ class VaultIndex(context: Context, vmk: ByteArray) : AutoCloseable {
             "CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY, kind INTEGER NOT NULL, " + "title TEXT NOT NULL, tags TEXT NOT NULL DEFAULT '', updated INTEGER NOT NULL)"
         )
         db.execSQL("CREATE TABLE IF NOT EXISTS secrets(item_id INTEGER PRIMARY KEY, blob BLOB NOT NULL)")
+        try {
+            db.execSQL("ALTER TABLE items ADD COLUMN created INTEGER NOT NULL DEFAULT 0")
+        } catch (e: Exception) {
+        }
     }
 
     fun counts(): Map<Kind, Int> =
@@ -32,25 +43,28 @@ class VaultIndex(context: Context, vmk: ByteArray) : AutoCloseable {
         }
 
     fun search(query: String, kind: Kind?): List<Item> = db.rawQuery(
-        "SELECT id, kind, title, tags FROM items WHERE (?1 = '' OR instr(lower(title || ' ' || tags), lower(?1)) > 0) " + "AND (?2 = '' OR kind = CAST(?2 AS INTEGER)) ORDER BY updated DESC LIMIT 100",
+        "SELECT id, kind, title, tags, created, updated FROM items WHERE (?1 = '' OR instr(lower(title || ' ' || tags), lower(?1)) > 0) " + "AND (?2 = '' OR kind = CAST(?2 AS INTEGER)) ORDER BY updated DESC LIMIT 100",
         arrayOf(query, kind?.ordinal?.toString() ?: "")
     ).use { c ->
         buildList {
             while (c.moveToNext()) add(
                 Item(
-                    c.getLong(0), Kind.entries[c.getInt(1)], c.getString(2), c.getString(3)
+                    c.getLong(0), Kind.entries[c.getInt(1)], c.getString(2), c.getString(3), c.getLong(4), c.getLong(5)
                 )
             )
         }
     }
 
-    fun add(kind: Kind, title: String, tags: String): Long =
-        db.insertOrThrow("items", null, ContentValues().apply {
+    fun add(kind: Kind, title: String, tags: String): Long {
+        val now = System.currentTimeMillis()
+        return db.insertOrThrow("items", null, ContentValues().apply {
             put("kind", kind.ordinal)
             put("title", title)
             put("tags", tags)
-            put("updated", System.currentTimeMillis())
+            put("created", now)
+            put("updated", now)
         })
+    }
 
     fun addWithSecret(kind: Kind, title: String, tags: String, seal: (Long) -> ByteArray) {
         db.beginTransaction()
@@ -90,5 +104,14 @@ class VaultIndex(context: Context, vmk: ByteArray) : AutoCloseable {
         }
         k.fill(0)
         return out
+    }
+
+    fun delete(id: Long) {
+        db.beginTransaction()
+        try {
+            db.delete("secrets", "item_id = ?", arrayOf(id.toString()))
+            db.delete("items", "id = ?", arrayOf(id.toString()))
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
     }
 }
