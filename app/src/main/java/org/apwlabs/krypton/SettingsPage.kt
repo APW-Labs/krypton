@@ -1,4 +1,146 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package org.apwlabs.krypton
 
-class SettingsPage {
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberTopAppBarState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+
+@Composable
+fun SettingsPage(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
+    val s = vm.settings
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    Scaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection), topBar = {
+            LargeTopAppBar(
+                title = { Text("Settings") },
+                expandedHeight = 128.dp,
+                scrollBehavior = scroll,
+                navigationIcon = {
+                    IconButton(onClick = { vm.page = Page.Home }) {
+                        Icon(
+                            painterResource(id = R.drawable.ic_back), contentDescription = "Back"
+                        )
+                    }
+                })
+        }) { inner ->
+        Column(
+            modifier = Modifier
+                .padding(paddingValues = inner)
+                .verticalScroll(state = rememberScrollState())
+                .padding(16.dp, 0.dp, 16.dp, 32.dp)
+        ) {
+            Header(text = "Security")
+            Group {
+                if (vm.biometricSupported) Entry(
+                    title = "Biometric unlock", "Use your fingerprint or face", trailing = {
+                        Switch(
+                            checked = vm.biometricOn,
+                            onCheckedChange = { if (it) biometric(true) else vm.turnOffBiometrics() })
+                    })
+                Choice(
+                    title = "Auto-lock after", Pref.AutoLock, s, options = listOf(
+                        30 to "30 seconds",
+                        60 to "1 minute",
+                        120 to "2 minutes",
+                        300 to "5 minutes",
+                        600 to "10 minutes"
+                    )
+                )
+                Choice(
+                    title = "Hide password after", Pref.RevealSeconds, s, options = listOf(
+                        10 to "10 seconds", 20 to "20 seconds", 30 to "30 seconds", 60 to "1 minute"
+                    )
+                )
+                Entry(title = "Screen capture", summary = "Always blocked")
+            }
+            Header(text = "Password generator")
+            Group {
+                Choice(
+                    title = "Default length",
+                    Pref.GenLength,
+                    s,
+                    options = listOf(12, 16, 20, 24, 32, 48).map { it to "$it characters" })
+                Toggle(title = "Include symbols", Pref.GenSymbols, s)
+                Toggle(title = "Avoid look-alike characters", Pref.GenLookalike, s)
+            }
+            Header(text = "Appearance")
+            Group {
+                Choice(
+                    title = "Theme",
+                    Pref.Theme,
+                    s,
+                    options = listOf(0 to "System default", 1 to "Light", 2 to "Dark")
+                )
+                Toggle(title = "Wallpaper colors", Pref.Dynamic, s, summary = "Android 12 or later")
+            }
+        }
+    }
+}
+
+@Composable
+private fun Toggle(title: String, pref: Pref, s: AppSettings, summary: String? = null) =
+    Entry(title, summary ?: if (s.flag(pref)) "On" else "Off", trailing = {
+        Switch(checked = s.flag(pref), onCheckedChange = { s[pref] = if (it) 1 else 0 })
+    })
+
+@Composable
+private fun Choice(title: String, pref: Pref, s: AppSettings, options: List<Pair<Int, String>>) {
+    var open by remember { mutableStateOf(false) }
+    Entry(
+        title = title,
+        summary = options.firstOrNull { it.first == s[pref] }?.second ?: options.first().second,
+        onClick = { open = true })
+    if (open) AlertDialog(
+        onDismissRequest = { open = false },
+        title = { Text(title) },
+        confirmButton = {},
+        dismissButton = { TextButton({ open = false }) { Text("Cancel") } },
+        text = {
+            Column(Modifier.selectableGroup()) {
+                options.forEach { (value, label) ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectable(
+                                selected = s[pref] == value,
+                                role = Role.RadioButton,
+                                onClick = { s[pref] = value; open = false })
+                            .padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(selected = s[pref] == value, onClick = null); Text(label)
+                    }
+                }
+            }
+        })
 }
