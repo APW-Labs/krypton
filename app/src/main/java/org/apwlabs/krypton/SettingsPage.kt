@@ -80,6 +80,11 @@ fun SettingsPage(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                         10 to "10 seconds", 20 to "20 seconds", 30 to "30 seconds", 60 to "1 minute"
                     )
                 )
+                Choice(
+                    title = "Clear clipboard after",
+                    Pref.ClipboardSeconds,
+                    s,
+                    options = listOf(10, 30, 60, 120).map { it to "$it seconds" })
                 Entry(title = "Screen capture", summary = "Always blocked")
             }
             Header(text = "Password generator")

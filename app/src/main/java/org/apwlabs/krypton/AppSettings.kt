@@ -9,7 +9,8 @@ enum class Pref(
 ) {
     AutoLock(120), RevealSeconds(20), Theme(0), Dynamic(1), GenLength(20), GenSymbols(1), GenLookalike(
         1
-    )
+    ),
+    ClipboardSeconds(30)
 }
 
 class AppSettings(context: Context) {
@@ -29,5 +30,6 @@ class AppSettings(context: Context) {
             putInt(pref.name, value)
         }
     }
+
     fun flag(pref: Pref) = get(pref) != 0
 }

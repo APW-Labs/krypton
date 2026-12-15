@@ -1,6 +1,10 @@
 package org.apwlabs.krypton
 
 import android.app.Application
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.os.Build
+import android.os.PersistableBundle
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +48,7 @@ class VaultViewModel(
     private val keys = VaultKeys(app)
     private val prefs = app.getSharedPreferences("throttle", 0)
     private var vmk: ByteArray? = null
+    private var clipJob: Job? = null
 
     var foreground = true
     var audit = AuditHook {}
@@ -196,11 +201,37 @@ class VaultViewModel(
         }
     }
 
+    fun copySecret(text: String, seconds: Int) {
+        val cm = getApplication<Application>().getSystemService(ClipboardManager::class.java)
+        val clip = ClipData.newPlainText("krypton", text)
+        clip.description.extras =
+            PersistableBundle().apply { putBoolean("android.content.extra.IS_SENSITIVE", true) }
+        cm.setPrimaryClip(clip)
+        clipJob?.cancel()
+        clipJob = viewModelScope.launch {
+            delay((seconds * 1000L).milliseconds)
+            if (cm.primaryClipDescription?.label == "krypton") {
+                if (Build.VERSION.SDK_INT >= 28) cm.clearPrimaryClip() else cm.setPrimaryClip(
+                    ClipData.newPlainText("", "")
+                )
+            }
+        }
+    }
+
     fun reveal(id: Long): Credentials? {
         val key = vmk ?: return null
         val blob = index?.secret(id) ?: return null
         val plain = ItemCrypto.decrypt(key, Kind.Password.ordinal, id, blob)
-        return try { Credentials.unpack(plain) } finally { plain.fill(0) }
+        return try {
+            Credentials.unpack(plain)
+        } finally {
+            plain.fill(0)
+        }
+    }
+
+    fun deleteItem(id: Long) {
+        index?.delete(id)
+        page = Page.Home
     }
 
     override fun onCleared() = lock()
