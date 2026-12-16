@@ -24,6 +24,7 @@ import org.apwlabs.krypton.data.Credentials
 import org.apwlabs.krypton.data.Item
 import org.apwlabs.krypton.data.Kind
 import org.apwlabs.krypton.data.VaultIndex
+import java.security.MessageDigest
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import kotlin.time.Duration.Companion.milliseconds
@@ -63,6 +64,89 @@ class VaultViewModel(
 
     var index by mutableStateOf<VaultIndex?>(null); private set
     private var idle: Job? = null
+
+    var authAction by mutableStateOf<(() -> Unit)?>(null); private set
+    var authFallback by mutableStateOf(false)
+    var authError by mutableStateOf<String?>(null); private set
+    var verifying by mutableStateOf(false); private set
+    private var authedAt = 0L
+    private var authFails = 0
+
+    private fun recentlyAuthed(): Boolean {
+        val window = settings[Pref.ReauthSeconds]
+        return authedAt != 0L && window > 0 && SystemClock.elapsedRealtime() - authedAt < window * 1000L
+    }
+
+    fun requireAuth(action: () -> Unit) {
+        touch()
+        if (recentlyAuthed()) {
+            action()
+            return
+        }
+        authError = null
+        authFallback = false
+        authAction = action
+    }
+
+    fun cancelAuth() {
+        authAction = null; authFallback = false
+        authError = null
+    }
+
+    private fun authSucceeded() {
+        authedAt = SystemClock.elapsedRealtime()
+        authFails = 0
+        val action = authAction
+        cancelAuth()
+        action?.invoke()
+    }
+
+    fun reauthCipher(): Cipher? = try {
+        keys.unlockCipher()
+    } catch (e: Exception) {
+        keys.disableBiometric(); biometricOn = false
+        null
+    }
+
+    fun onReauthBiometric(cipher: Cipher) {
+        try {
+            val candidate = keys.finishUnlock(cipher)
+            val same = vmk?.let { MessageDigest.isEqual(candidate, it) } == true
+            candidate.fill(0)
+            if (same) authSucceeded() else cancelAuth()
+        } catch (e: Exception) {
+            cancelAuth()
+        }
+    }
+
+    fun verifyPassword(pw: ByteArray) {
+        if (verifying) {
+            pw.fill(0)
+            return
+        }
+        verifying = true
+        authError = null
+        viewModelScope.launch {
+            val ok = try {
+                withContext(Dispatchers.Default) {
+                    val candidate = keys.unlock(pw)
+                    try {
+                        vmk?.let { MessageDigest.isEqual(candidate, it) } == true
+                    } finally {
+                        candidate.fill(0)
+                    }
+                }
+            } catch (e: Exception) {
+                false
+            } finally {
+                pw.fill(0)
+            }
+            verifying = false
+            if (ok) authSucceeded()
+            else if (++authFails >= 5) lock()
+            else authError = "Wrong master password"
+        }
+    }
 
     fun touch() {
         idle?.cancel()
