@@ -19,10 +19,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.apwlabs.krypton.crypto.ItemCrypto
+import org.apwlabs.krypton.crypto.UrlGuard
 import org.apwlabs.krypton.crypto.VaultKeys
 import org.apwlabs.krypton.data.Credentials
 import org.apwlabs.krypton.data.Item
 import org.apwlabs.krypton.data.Kind
+import org.apwlabs.krypton.data.LinkSecret
 import org.apwlabs.krypton.data.VaultIndex
 import java.security.MessageDigest
 import javax.crypto.AEADBadTagException
@@ -317,6 +319,29 @@ class VaultViewModel(
     fun deleteItem(id: Long) {
         index?.delete(id)
         page = Page.Home
+    }
+
+    fun saveLink(title: String, tags: String, address: String, notes: String): String? {
+        val checked = try { UrlGuard.check(address) } catch (e: IllegalArgumentException) { return e.message }
+        val secret = LinkSecret(checked.url.toByteArray(), notes.toByteArray())
+        val plain = secret.pack()
+        try {
+            val key = vmk ?: return "The vault is locked"
+            index?.addWithSecret(Kind.Link, title, tags) { id ->
+                ItemCrypto.encrypt(key, Kind.Link.ordinal, id, plain)
+            }
+            return null
+        } finally {
+            plain.fill(0)
+            secret.wipe()
+        }
+    }
+
+    fun revealLink(id: Long): LinkSecret? {
+        val key = vmk ?: return null
+        val blob = index?.secret(id) ?: return null
+        val plain = ItemCrypto.decrypt(key, Kind.Link.ordinal, id, blob)
+        return try { LinkSecret.unpack(plain) } finally { plain.fill(0) }
     }
 
     override fun onCleared() = lock()
