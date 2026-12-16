@@ -5,6 +5,8 @@ package org.apwlabs.krypton
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import androidx.browser.customtabs.CustomTabsClient
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +52,7 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.apwlabs.krypton.crypto.UrlGuard
 import org.apwlabs.krypton.data.Item
@@ -57,6 +60,7 @@ import org.apwlabs.krypton.data.Kind
 import org.apwlabs.krypton.ui.theme.colors
 import java.text.SimpleDateFormat
 import java.util.Date
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun LinkPage(vm: VaultViewModel, item: Item) {
@@ -71,6 +75,26 @@ fun LinkPage(vm: VaultViewModel, item: Item) {
     var confirmOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    val privateTabs = remember {
+        try {
+            CustomTabsClient.getPackageName(context, null)?.let {
+                CustomTabsClient.isEphemeralBrowsingSupported(context, it)
+            } == true
+        } catch (e: Throwable) {
+            false
+        }
+    }
+    val wantPrivate = vm.settings[Pref.LinkOpenMode] == 0
+    val inPrivate = wantPrivate && privateTabs
+
+    LaunchedEffect(url, full) {
+        if (url != null) {
+            delay((vm.settings[Pref.RevealSeconds] * 1000L).milliseconds)
+            url = null
+            notes = ""
+            full = false
+        }
+    }
 
     fun load() {
         try {
@@ -105,10 +129,13 @@ fun LinkPage(vm: VaultViewModel, item: Item) {
         } catch (e: IllegalArgumentException) {
             say(e.message ?: "Can't open this address"); return
         }
+        val uri = Uri.parse(safe.url)
         try {
-            context.startActivity(
+            if (inPrivate) CustomTabsIntent.Builder().setEphemeralBrowsingEnabled(true)
+                .setShareState(CustomTabsIntent.SHARE_STATE_OFF).build().launchUrl(context, uri)
+            else context.startActivity(
                 Intent(
-                    Intent.ACTION_VIEW, Uri.parse(safe.url)
+                    Intent.ACTION_VIEW, uri
                 ).addCategory(Intent.CATEGORY_BROWSABLE)
             )
         } catch (e: ActivityNotFoundException) {
@@ -335,18 +362,23 @@ fun LinkPage(vm: VaultViewModel, item: Item) {
                     color = c.error
                 )
                 Text(
-                    "It opens in your browser, which may keep the address in its history.",
-                    color = c.onSurfaceVariant
+                    when {
+                        inPrivate -> "Opens in a private tab. Your browser won't keep it in its history."
+                        wantPrivate -> "Your browser can't open private tabs, so it may keep this address in its history."
+                        else -> "It opens in your browser, which may keep the address in its history."
+                    }, color = c.onSurfaceVariant
                 )
             }
         },
-        confirmButton = { TextButton(onClick = { open() }) { Text("Open") } },
+        confirmButton = { TextButton(onClick = { open() }) { Text(if (wantPrivate && !privateTabs) "Open anyway" else "Open") } },
         dismissButton = { TextButton(onClick = { confirmOpen = false }) { Text("Cancel") } })
 
-    if (confirmDelete) AlertDialog(
-        onDismissRequest = { confirmDelete = false },
-        title = { Text("Delete this link?") },
-        text = { Text("It will be permanently removed from this device.") },
-        confirmButton = { TextButton({ vm.deleteItem(item.id) }) { Text("Delete") } },
-        dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } })
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text("Delete this link?") },
+            text = { Text("It will be permanently removed from this device.") },
+            confirmButton = { TextButton({ vm.deleteItem(item.id) }) { Text("Delete") } },
+            dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } })
+    }
 }
