@@ -43,6 +43,8 @@ sealed interface Page {
     data object Home : Page
     data object Settings : Page
     data object About : Page
+
+    data class Link(val item: Item) : Page
     data class Password(val item: Item) : Page
 }
 
@@ -322,7 +324,11 @@ class VaultViewModel(
     }
 
     fun saveLink(title: String, tags: String, address: String, notes: String): String? {
-        val checked = try { UrlGuard.check(address) } catch (e: IllegalArgumentException) { return e.message }
+        val checked = try {
+            UrlGuard.check(address)
+        } catch (e: IllegalArgumentException) {
+            return e.message
+        }
         val secret = LinkSecret(checked.url.toByteArray(), notes.toByteArray())
         val plain = secret.pack()
         try {
@@ -341,7 +347,11 @@ class VaultViewModel(
         val key = vmk ?: return null
         val blob = index?.secret(id) ?: return null
         val plain = ItemCrypto.decrypt(key, Kind.Link.ordinal, id, blob)
-        return try { LinkSecret.unpack(plain) } finally { plain.fill(0) }
+        return try {
+            LinkSecret.unpack(plain)
+        } finally {
+            plain.fill(0)
+        }
     }
 
     override fun onCleared() = lock()
