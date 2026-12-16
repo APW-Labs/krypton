@@ -48,7 +48,6 @@ fun PasswordPage(vm: VaultViewModel, item: Item) {
     val left = remember { Animatable(1f) }
     val secondsLeft by remember { derivedStateOf { ceil(left.value * seconds).toInt() } }
 
-    // Decrypted when the page opens. The password itself is not kept.
     val details = remember(item.id) {
         try {
             vm.reveal(item.id)?.let { e ->
@@ -135,7 +134,7 @@ fun PasswordPage(vm: VaultViewModel, item: Item) {
                     Icon(painterResource(R.drawable.ic_key), null, Modifier.size(26.dp), content)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(item.title, style = MaterialTheme.typography.headlineMedium)
+                    Text(item.title, style = MaterialTheme.typography.headlineSmall)
                     Surface(shape = RoundedCornerShape(8.dp), color = c.secondaryContainer) {
                         Text(
                             "Passwords",
@@ -152,7 +151,7 @@ fun PasswordPage(vm: VaultViewModel, item: Item) {
                     Column(Modifier.padding(24.dp), Arrangement.spacedBy(16.dp)) {
                         Text(
                             "Password",
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.titleSmall,
                             color = c.primary
                         )
                         PasswordTiles(password)
@@ -240,7 +239,7 @@ fun PasswordPage(vm: VaultViewModel, item: Item) {
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = c.onSurfaceVariant
                                 )
-                                Text(value, style = MaterialTheme.typography.titleLarge)
+                                Text(value, style = MaterialTheme.typography.bodyLarge)
                             }
                             action?.let { (icon, run) ->
                                 IconButton({ run() }) { Icon(painterResource(icon), label) }
@@ -256,7 +255,7 @@ fun PasswordPage(vm: VaultViewModel, item: Item) {
                 "Created $made · Updated ${fmt.format(Date(item.updated))}\nEncrypted on this device",
                 Modifier.padding(horizontal = 8.dp),
                 c.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium
+                style = MaterialTheme.typography.bodySmall
             )
         }
     }
