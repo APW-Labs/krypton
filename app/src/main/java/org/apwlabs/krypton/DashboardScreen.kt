@@ -189,9 +189,11 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                                         content
                                     )
                                 }
-                            }, onClick = if (item.kind == Kind.Password) ({
-                                vm.page = Page.Password(item)
-                            }) else null
+                            }, onClick = when (item.kind) {
+                                Kind.Password -> ({ vm.page = Page.Password(item) })
+                                Kind.Link -> ({ vm.page = Page.Link(item) })
+                                else -> null
+                            }
                             )
                         }
                     }
@@ -252,6 +254,8 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
     var generating by remember { mutableStateOf(false) }
     val website = remember { TextFieldState() }
     val notes = remember { TextFieldState() }
+    val address = remember { TextFieldState() }
+    var addressError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(
         title.text.toString(), tags.text.toString(), user.text.length, password.text.length
@@ -316,20 +320,49 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
                     chars.fill(' ')
                 }) { Text("Generate strong password") }
             }
+            if (kind == Kind.Link) {
+                OutlinedTextField(
+                    state = address,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Web address") },
+                    isError = addressError != null,
+                    supportingText = addressError?.let { { Text(it) } },
+                    keyboardOptions = privateKeyboard,
+                    lineLimits = TextFieldLineLimits.SingleLine
+                )
+                OutlinedTextField(
+                    state = notes,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Notes") },
+                    keyboardOptions = privateKeyboard
+                )
+            }
             Button(
-                onClick = {
+                onClick = onClick@{
                     val name = title.text.toString().trim()
                     val labels = tags.text.toString().trim()
-                    if (kind == Kind.Password) vm.savePassword(
-                        name,
-                        labels,
-                        Credentials(user.utf8(), password.utf8(), website.utf8(), notes.utf8())
-                    )
-                    else vm.index?.add(kind, name, labels)
+                    when (kind) {
+                        Kind.Password -> vm.savePassword(
+                            name,
+                            labels,
+                            Credentials(user.utf8(), password.utf8(), website.utf8(), notes.utf8())
+                        )
+
+                        Kind.Link -> {
+                            val problem = vm.saveLink(
+                                name, labels, address.text.toString(), notes.text.toString()
+                            )
+                            if (problem != null) {
+                                addressError = problem; return@onClick
+                            }
+                        }
+
+                        else -> vm.index?.add(kind, name, labels)
+                    }
                     onSaved()
                 },
                 modifier = Modifier.align(Alignment.End),
-                enabled = title.text.isNotBlank() && (kind != Kind.Password || password.text.isNotEmpty())
+                enabled = title.text.isNotBlank() && (kind != Kind.Password || password.text.isNotEmpty()) && (kind != Kind.Link || address.text.isNotEmpty())
             ) { Text("Save") }
             if (generating) GeneratorDialog(vm.settings, { generating = false }) { chars ->
                 password.setTextAndPlaceCursorAtEnd(String(chars)); chars.fill(' '); generating =
