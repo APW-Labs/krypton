@@ -66,7 +66,7 @@ fun SettingsPage(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                     onClick = { if (vm.biometricOn) vm.turnOffBiometrics() else biometric(true) },
                     trailing = { Switch(vm.biometricOn, null) })
                 Choice(
-                    title = "Auto-lock after", Pref.AutoLock, s, options = listOf(
+                    title = "Auto-lock after", pref = Pref.AutoLock, s = s, options = listOf(
                         30 to "30 seconds",
                         60 to "1 minute",
                         120 to "2 minutes",
@@ -75,14 +75,25 @@ fun SettingsPage(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                     )
                 )
                 Choice(
-                    title = "Hide password after", Pref.RevealSeconds, s, options = listOf(
+                    title = "Hide password after",
+                    pref = Pref.RevealSeconds,
+                    s = s,
+                    options = listOf(
                         10 to "10 seconds", 20 to "20 seconds", 30 to "30 seconds", 60 to "1 minute"
                     )
                 )
                 Choice(
+                    title = "Ask to confirm again",
+                    pref = Pref.ReauthSeconds,
+                    s = s,
+                    options = listOf(
+                        0 to "Every time", 60 to "After 1 minute", 300 to "After 5 minutes"
+                    )
+                )
+                Choice(
                     title = "Clear clipboard after",
-                    Pref.ClipboardSeconds,
-                    s,
+                    pref = Pref.ClipboardSeconds,
+                    s = s,
                     options = listOf(10, 30, 60, 120).map { it to "$it seconds" })
                 Entry(title = "Screen capture", summary = "Always blocked")
             }
@@ -90,8 +101,8 @@ fun SettingsPage(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
             Group {
                 Choice(
                     title = "Default length",
-                    Pref.GenLength,
-                    s,
+                    pref = Pref.GenLength,
+                    s = s,
                     options = listOf(12, 16, 20, 24, 32, 48).map { it to "$it characters" })
                 Toggle(title = "Include symbols", Pref.GenSymbols, s)
                 Toggle(title = "Avoid look-alike characters", Pref.GenLookalike, s)
@@ -100,17 +111,17 @@ fun SettingsPage(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
             Group {
                 Choice(
                     title = "Theme",
-                    Pref.Theme,
-                    s,
+                    pref = Pref.Theme,
+                    s = s,
                     options = listOf(0 to "System default", 1 to "Light", 2 to "Dark")
                 )
                 Toggle(title = "Wallpaper colors", Pref.Dynamic, s, summary = "Android 12 or later")
             }
-            Header("About")
+            Header(text = "About")
             Group {
                 Entry(
-                    "About Krypton",
-                    "Version, privacy and contributors",
+                    title = "About Krypton",
+                    summary = "Version, privacy and contributors",
                     onClick = { vm.page = Page.About })
             }
         }
