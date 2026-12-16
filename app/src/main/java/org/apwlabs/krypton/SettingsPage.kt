@@ -61,11 +61,10 @@ fun SettingsPage(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
             Header(text = "Security")
             Group {
                 if (vm.biometricSupported) Entry(
-                    title = "Biometric unlock", "Use your fingerprint or face", trailing = {
-                        Switch(
-                            checked = vm.biometricOn,
-                            onCheckedChange = { if (it) biometric(true) else vm.turnOffBiometrics() })
-                    })
+                    title = "Biometric unlock",
+                    summary = "Use your fingerprint or face",
+                    onClick = { if (vm.biometricOn) vm.turnOffBiometrics() else biometric(true) },
+                    trailing = { Switch(vm.biometricOn, null) })
                 Choice(
                     title = "Auto-lock after", Pref.AutoLock, s, options = listOf(
                         30 to "30 seconds",
@@ -107,15 +106,23 @@ fun SettingsPage(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                 )
                 Toggle(title = "Wallpaper colors", Pref.Dynamic, s, summary = "Android 12 or later")
             }
+            Header("About")
+            Group {
+                Entry(
+                    "About Krypton",
+                    "Version, privacy and contributors",
+                    onClick = { vm.page = Page.About })
+            }
         }
     }
 }
 
 @Composable
-private fun Toggle(title: String, pref: Pref, s: AppSettings, summary: String? = null) =
-    Entry(title, summary ?: if (s.flag(pref)) "On" else "Off", trailing = {
-        Switch(checked = s.flag(pref), onCheckedChange = { s[pref] = if (it) 1 else 0 })
-    })
+private fun Toggle(title: String, pref: Pref, s: AppSettings, summary: String? = null) = Entry(
+    title = title,
+    summary = summary ?: if (s.flag(pref)) "On" else "Off",
+    onClick = { s[pref] = if (s.flag(pref)) 0 else 1 },
+    trailing = { Switch(s.flag(pref), null) })
 
 @Composable
 private fun Choice(title: String, pref: Pref, s: AppSettings, options: List<Pair<Int, String>>) {
