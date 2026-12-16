@@ -304,6 +304,6 @@ fun PasswordPage(vm: VaultViewModel, item: Item) {
 }
 
 @Composable
-private fun Block(shape: RoundedCornerShape, content: @Composable () -> Unit) = Surface(
+internal fun Block(shape: RoundedCornerShape, content: @Composable () -> Unit) = Surface(
     Modifier.fillMaxWidth(), shape, MaterialTheme.colorScheme.surfaceContainer, content = content
 )
