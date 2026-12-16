@@ -90,6 +90,12 @@ fun SettingsPage(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                         0 to "Every time", 60 to "After 1 minute", 300 to "After 5 minutes"
                     )
                 )
+                Toggle(
+                    title = "Confirm before showing links",
+                    pref = Pref.LinkAuth,
+                    s = s,
+                    summary = "Ask for fingerprint or password to view or open a saved link"
+                )
                 Choice(
                     title = "Clear clipboard after",
                     pref = Pref.ClipboardSeconds,
