@@ -39,6 +39,7 @@ fun interface AuditHook {
 sealed interface Page {
     data object Home : Page
     data object Settings : Page
+    data object About : Page
     data class Password(val item: Item) : Page
 }
 
