@@ -112,21 +112,21 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
     Scaffold(modifier = Modifier.nestedScroll(scroll.nestedScrollConnection), topBar = {
         LargeTopAppBar(
             title = { Text("Krypton") }, actions = {
-            IconButton(onClick = {
-                vm.page = Page.Settings
-            }) {
-                Icon(painterResource(R.drawable.ic_settings), "Settings")
-            }
-            IconButton(onClick = vm::lock) {
-                Icon(
-                    painterResource(R.drawable.ic_lock_outline),
-                    "Lock vault",
-                    Modifier.size(20.dp, 24.dp)
-                )
-            }
-        }, expandedHeight = 128.dp, colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = colors.surface, scrolledContainerColor = colors.surface
-        ), scrollBehavior = scroll
+                IconButton(onClick = {
+                    vm.page = Page.Settings
+                }) {
+                    Icon(painterResource(R.drawable.ic_settings), "Settings")
+                }
+                IconButton(onClick = vm::lock) {
+                    Icon(
+                        painterResource(R.drawable.ic_lock_outline),
+                        "Lock vault",
+                        Modifier.size(20.dp, 24.dp)
+                    )
+                }
+            }, expandedHeight = 128.dp, colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = colors.surface, scrolledContainerColor = colors.surface
+            ), scrollBehavior = scroll
         )
     }, floatingActionButton = {
         ExtendedFloatingActionButton(
@@ -185,25 +185,25 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                             val (container, content) = item.kind.colors()
                             Entry(
                                 item.title, item.tags.ifEmpty { item.kind.label }, leading = {
-                                Box(
-                                    Modifier
-                                        .size(40.dp)
-                                        .background(container, CircleShape),
-                                    Alignment.Center
-                                ) {
-                                    Icon(
-                                        painterResource(item.kind.icon),
-                                        null,
-                                        Modifier.size(20.dp),
-                                        content
-                                    )
+                                    Box(
+                                        Modifier
+                                            .size(40.dp)
+                                            .background(container, CircleShape),
+                                        Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painterResource(item.kind.icon),
+                                            null,
+                                            Modifier.size(20.dp),
+                                            content
+                                        )
+                                    }
+                                }, onClick = when (item.kind) {
+                                    Kind.Password -> ({ vm.page = Page.Password(item) })
+                                    Kind.Link -> ({ vm.page = Page.Link(item) })
+                                    Kind.Card -> ({ vm.page = Page.Card(item) })
+                                    Kind.Document -> ({ vm.page = Page.Document(item) })
                                 }
-                            }, onClick = when (item.kind) {
-                                Kind.Password -> ({ vm.page = Page.Password(item) })
-                                Kind.Link -> ({ vm.page = Page.Link(item) })
-                                Kind.Card -> ({ vm.page = Page.Card(item) })
-                                else -> null
-                            }
                             )
                         }
                     }
@@ -480,7 +480,7 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
                     }
                     onSaved()
                 },
-                enabled = title.text.isNotBlank() && (kind != Kind.Password || password.text.isNotEmpty()) && (kind != Kind.Link || address.text.isNotEmpty()) && (kind != Kind.Card || (number.text.isNotEmpty() && expiry.text.isNotEmpty())&& (kind != Kind.Document || (picked != null && !vm.importing))),
+                enabled = title.text.isNotBlank() && (kind != Kind.Password || password.text.isNotEmpty()) && (kind != Kind.Link || address.text.isNotEmpty()) && (kind != Kind.Card || (number.text.isNotEmpty() && expiry.text.isNotEmpty()) && (kind != Kind.Document || (picked != null && !vm.importing))),
                 modifier = Modifier.align(Alignment.End)
             ) { Text("Save") }
             if (generating) GeneratorDialog(vm.settings, { generating = false }) { chars ->
