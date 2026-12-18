@@ -18,9 +18,11 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.apwlabs.krypton.crypto.CardRules
 import org.apwlabs.krypton.crypto.ItemCrypto
 import org.apwlabs.krypton.crypto.UrlGuard
 import org.apwlabs.krypton.crypto.VaultKeys
+import org.apwlabs.krypton.data.CardSecret
 import org.apwlabs.krypton.data.Credentials
 import org.apwlabs.krypton.data.Item
 import org.apwlabs.krypton.data.Kind
@@ -349,6 +351,54 @@ class VaultViewModel(
         val plain = ItemCrypto.decrypt(key, Kind.Link.ordinal, id, blob)
         return try {
             LinkSecret.unpack(plain)
+        } finally {
+            plain.fill(0)
+        }
+    }
+
+    fun saveCard(
+        title: String,
+        tags: String,
+        holder: String,
+        number: String,
+        expiry: String,
+        cvv: String,
+        notes: String
+    ): String? {
+        val digits = CardRules.normalize(number)
+        if (!CardRules.valid(digits)) return "That card number doesn't look right"
+        val exp = CardRules.parseExpiry(expiry) ?: return "Enter the expiry as MM/YY"
+        val code = if (settings.flag(Pref.StoreCVV)) cvv.trim() else ""
+        if (code.isNotEmpty() && !(code.all { it.isDigit() } && code.length == CardRules.brand(
+                digits
+            ).cvvLength)) return "The security code should be ${CardRules.brand(digits).cvvLength} digits"
+
+        val secret = CardSecret(
+            holder = holder.trim().toByteArray(),
+            number = digits.toByteArray(),
+            expiry = "%02d/%02d".format(exp[0], exp[1] % 100).toByteArray(),
+            cvv = code.toByteArray(),
+            notes = notes.toByteArray()
+        )
+        val plain = secret.pack()
+        try {
+            val key = vmk ?: return "The vault is locked"
+            index?.addWithSecret(Kind.Card, title, tags) { id ->
+                ItemCrypto.encrypt(key, Kind.Card.ordinal, id, plain)
+            }
+            return null
+        } finally {
+            plain.fill(0)
+            secret.wipe()
+        }
+    }
+
+    fun revealCard(id: Long): CardSecret? {
+        val key = vmk ?: return null
+        val blob = index?.secret(id) ?: return null
+        val plain = ItemCrypto.decrypt(key, Kind.Card.ordinal, id, blob)
+        return try {
+            CardSecret.unpack(plain)
         } finally {
             plain.fill(0)
         }
