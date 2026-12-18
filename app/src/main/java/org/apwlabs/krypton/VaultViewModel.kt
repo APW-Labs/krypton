@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.apwlabs.krypton.crypto.CardRules
 import org.apwlabs.krypton.crypto.DocCrypto
+import org.apwlabs.krypton.crypto.IdRules
 import org.apwlabs.krypton.crypto.ItemCrypto
 import org.apwlabs.krypton.crypto.UrlGuard
 import org.apwlabs.krypton.crypto.VaultKeys
@@ -33,6 +34,7 @@ import org.apwlabs.krypton.data.CardSecret
 import org.apwlabs.krypton.data.Credentials
 import org.apwlabs.krypton.data.DocFiles
 import org.apwlabs.krypton.data.DocSecret
+import org.apwlabs.krypton.data.IdSecret
 import org.apwlabs.krypton.data.Item
 import org.apwlabs.krypton.data.Kind
 import org.apwlabs.krypton.data.LinkSecret
@@ -533,15 +535,11 @@ class VaultViewModel(
                 while (max(bounds.outWidth, bounds.outHeight) / sample > maxSide) sample *= 2
                 val decoded = open().use {
                     BitmapFactory.decodeStream(
-                        it,
-                        null,
-                        BitmapFactory.Options().apply { inSampleSize = sample })
-                }
-                    ?: return@withContext null
+                        it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+                } ?: return@withContext null
                 val degrees = when (open().use {
                     ExifInterface(it).getAttributeInt(
-                        ExifInterface.TAG_ORIENTATION,
-                        1
+                        ExifInterface.TAG_ORIENTATION, 1
                     )
                 }) {
                     6 -> 90f; 3 -> 180f; 8 -> 270f; else -> 0f
@@ -555,13 +553,49 @@ class VaultViewModel(
                     decoded.height,
                     Matrix().apply { postRotate(degrees) },
                     true
-                )
-                    .also { decoded.recycle() }
+                ).also { decoded.recycle() }
             } catch (e: Exception) {
                 null
             } finally {
                 key.fill(0)
             }
+        }
+    }
+
+    fun saveId(
+        title: String, tags: String, type: IdRules.Type, values: Map<String, String>
+    ): String? {
+        val clean =
+            values.mapValues { it.value.trim() }.filterValues { it.isNotEmpty() }.toMutableMap()
+        if (clean["name"].isNullOrEmpty()) return "Enter the name on the document"
+        val number = clean["number"] ?: return "Enter the document number"
+        if (IdRules.blocking(type) && !IdRules.valid(
+                type,
+                number
+            )
+        ) return "That ${type.label.lowercase()} number doesn't look right"
+        clean["number"] = IdRules.normalize(number)
+
+        val plain = IdSecret(type, clean).pack()
+        try {
+            val key = vmk ?: return "The vault is locked"
+            index?.addWithSecret(Kind.Identity, title, tags) { id ->
+                ItemCrypto.encrypt(key, Kind.Identity.ordinal, id, plain)
+            }
+            return null
+        } finally {
+            plain.fill(0)
+        }
+    }
+
+    fun revealId(id: Long): IdSecret? {
+        val key = vmk ?: return null
+        val blob = index?.secret(id) ?: return null
+        val plain = ItemCrypto.decrypt(key, Kind.Identity.ordinal, id, blob)
+        return try {
+            IdSecret.unpack(plain)
+        } finally {
+            plain.fill(0)
         }
     }
 

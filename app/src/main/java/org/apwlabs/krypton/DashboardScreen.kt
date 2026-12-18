@@ -88,6 +88,7 @@ private val Kind.icon
         Kind.Password -> R.drawable.ic_key
         Kind.Card -> R.drawable.ic_card
         Kind.Document -> R.drawable.ic_document
+        Kind.Identity -> R.drawable.ic_id
     }
 private val tileOrder = listOf(Kind.Password, Kind.Card, Kind.Link, Kind.Document)
 private val privateKeyboard =
@@ -203,6 +204,7 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                                     Kind.Link -> ({ vm.page = Page.Link(item) })
                                     Kind.Card -> ({ vm.page = Page.Card(item) })
                                     Kind.Document -> ({ vm.page = Page.Document(item) })
+                                    Kind.Identity -> ({})
                                 }
                             )
                         }
@@ -477,6 +479,8 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
                             ) { err -> if (err == null) onSaved() else docError = err }
                             return@onClick
                         }
+
+                        else -> vm.index?.add(kind, name, labels)
                     }
                     onSaved()
                 },
