@@ -80,6 +80,29 @@ class VaultIndex(context: Context, vmk: ByteArray) : AutoCloseable {
         }
     }
 
+    fun idsOf(kind: Kind): List<Long> =
+        db.rawQuery("SELECT id FROM items WHERE kind = ?", arrayOf(kind.ordinal.toString())).use { c ->
+            buildList { while (c.moveToNext()) add(c.getLong(0)) }
+        }
+
+
+    fun rewriteSecrets(kind: Kind, transform: (id: Long, blob: ByteArray) -> ByteArray): Int {
+        var changed = 0
+        db.beginTransaction()
+        try {
+            for (id in idsOf(kind)) {
+                val old = secret(id) ?: continue
+                db.update("secrets", ContentValues().apply { put("blob", transform(id, old)) }, "item_id = ?", arrayOf(id.toString()))
+                changed++
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        if (changed > 0) db.execSQL("VACUUM")
+        return changed
+    }
+
     fun secret(id: Long): ByteArray? =
         db.rawQuery("SELECT blob FROM secrets WHERE item_id = ?", arrayOf(id.toString())).use { c ->
             if (c.moveToFirst()) c.getBlob(0) else null
