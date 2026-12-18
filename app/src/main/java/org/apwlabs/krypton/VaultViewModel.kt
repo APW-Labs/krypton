@@ -84,9 +84,9 @@ class VaultViewModel(
         return authedAt != 0L && window > 0 && SystemClock.elapsedRealtime() - authedAt < window * 1000L
     }
 
-    fun requireAuth(action: () -> Unit) {
+    fun requireAuth(always: Boolean = false, action: () -> Unit) {
         touch()
-        if (recentlyAuthed()) {
+        if (!always && recentlyAuthed()) {
             action()
             return
         }
@@ -403,6 +403,22 @@ class VaultViewModel(
         } finally {
             plain.fill(0)
         }
+    }
+
+    fun removeSavedCodes(): Int {
+        val key = vmk ?: return 0
+        return index?.rewriteSecrets(Kind.Card) { id, blob ->
+            val plain = ItemCrypto.decrypt(key, Kind.Card.ordinal, id, blob)
+            val old = CardSecret.unpack(plain)
+            plain.fill(0)
+            val packed =
+                CardSecret(old.holder, old.number, old.expiry, ByteArray(0), old.notes).pack()
+            try {
+                ItemCrypto.encrypt(key, Kind.Card.ordinal, id, packed)
+            } finally {
+                packed.fill(0); old.wipe()
+            }
+        } ?: 0
     }
 
     override fun onCleared() = lock()
