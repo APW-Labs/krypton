@@ -69,6 +69,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import org.apwlabs.krypton.crypto.CardRules
 import org.apwlabs.krypton.crypto.PasswordGenerator
 import org.apwlabs.krypton.data.Credentials
 import org.apwlabs.krypton.data.Kind
@@ -84,6 +85,8 @@ private val Kind.icon
 private val tileOrder = listOf(Kind.Password, Kind.Card, Kind.Link, Kind.Document)
 private val privateKeyboard =
     KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password)
+private val numberKeyboard =
+    KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.NumberPassword)
 
 @Composable
 fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
@@ -92,7 +95,6 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
     val search = rememberTextFieldState()
     var filter by remember { mutableStateOf<Kind?>(null) }
     var adding by remember { mutableStateOf(false) }
-//    var selected by remember { mutableStateOf<Item?>(null) }
     var version by remember { mutableIntStateOf(0) }
     val query = search.text.toString().trim()
     val counts = remember(version) { index.counts() }
@@ -192,6 +194,7 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                             }, onClick = when (item.kind) {
                                 Kind.Password -> ({ vm.page = Page.Password(item) })
                                 Kind.Link -> ({ vm.page = Page.Link(item) })
+                                Kind.Card -> ({ vm.page = Page.Card(item) })
                                 else -> null
                             }
                             )
@@ -216,7 +219,6 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
     }
 
     if (adding) AddSheet(vm, onDismiss = { adding = false }) { version++; adding = false }
-//    selected?.let { PasswordSheet(vm, it) { selected = null } }
 }
 
 @Composable
@@ -256,6 +258,11 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
     val notes = remember { TextFieldState() }
     val address = remember { TextFieldState() }
     var addressError by remember { mutableStateOf<String?>(null) }
+    val number = remember { TextFieldState() }
+    val holder = remember { TextFieldState() }
+    val expiry = remember { TextFieldState() }
+    val cvv = remember { TextFieldState() }
+    var cardError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(
         title.text.toString(), tags.text.toString(), user.text.length, password.text.length
@@ -337,6 +344,55 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
                     keyboardOptions = privateKeyboard
                 )
             }
+
+            if (kind == Kind.Card) {
+                val digits = CardRules.normalize(number.text.toString())
+                OutlinedTextField(
+                    number,
+                    Modifier.fillMaxWidth(),
+                    label = { Text("Card number") },
+                    isError = cardError != null,
+                    supportingText = {
+                        Text(
+                            cardError ?: when {
+                                digits.isEmpty() -> "Digits only"
+                                CardRules.valid(digits) -> "${CardRules.brand(digits).label} · looks valid"
+                                else -> CardRules.brand(digits).label
+                            }
+                        )
+                    },
+                    keyboardOptions = numberKeyboard,
+                    lineLimits = TextFieldLineLimits.SingleLine
+                )
+                OutlinedTextField(
+                    holder,
+                    Modifier.fillMaxWidth(),
+                    label = { Text("Cardholder name") },
+                    keyboardOptions = privateKeyboard,
+                    lineLimits = TextFieldLineLimits.SingleLine
+                )
+                OutlinedTextField(
+                    expiry,
+                    Modifier.fillMaxWidth(),
+                    label = { Text("Expiry (MM/YY)") },
+                    keyboardOptions = privateKeyboard,
+                    lineLimits = TextFieldLineLimits.SingleLine
+                )
+                if (vm.settings.flag(Pref.StoreCVV)) OutlinedSecureTextField(
+                    cvv,
+                    Modifier.fillMaxWidth(),
+                    label = { Text("Security code") },
+                    keyboardOptions = numberKeyboard,
+                    textObfuscationMode = TextObfuscationMode.Hidden
+                )
+                OutlinedTextField(
+                    notes,
+                    Modifier.fillMaxWidth(),
+                    label = { Text("Notes") },
+                    keyboardOptions = privateKeyboard
+                )
+            }
+
             Button(
                 onClick = onClick@{
                     val name = title.text.toString().trim()
@@ -357,12 +413,27 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
                             }
                         }
 
+                        Kind.Card -> {
+                            val problem = vm.saveCard(
+                                name,
+                                labels,
+                                holder.text.toString(),
+                                number.text.toString(),
+                                expiry.text.toString(),
+                                cvv.text.toString(),
+                                notes.text.toString()
+                            )
+                            if (problem != null) {
+                                cardError = problem; return@onClick
+                            }
+                        }
+
                         else -> vm.index?.add(kind, name, labels)
                     }
                     onSaved()
                 },
-                modifier = Modifier.align(Alignment.End),
-                enabled = title.text.isNotBlank() && (kind != Kind.Password || password.text.isNotEmpty()) && (kind != Kind.Link || address.text.isNotEmpty())
+                enabled = title.text.isNotBlank() && (kind != Kind.Password || password.text.isNotEmpty()) && (kind != Kind.Link || address.text.isNotEmpty()) && (kind != Kind.Card || (number.text.isNotEmpty() && expiry.text.isNotEmpty())),
+                modifier = Modifier.align(Alignment.End)
             ) { Text("Save") }
             if (generating) GeneratorDialog(vm.settings, { generating = false }) { chars ->
                 password.setTextAndPlaceCursorAtEnd(String(chars)); chars.fill(' '); generating =
