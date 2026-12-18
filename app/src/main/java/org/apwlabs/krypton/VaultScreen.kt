@@ -36,7 +36,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,7 +56,7 @@ internal fun TextFieldState.utf8(): ByteArray {
 }
 
 @Composable
-fun VaultScreen(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
+fun VaultScreen(vm: VaultViewModel, biometric: (Boolean) -> Unit, reauth: () -> Unit) {
     Surface(Modifier.fillMaxSize()) {
         AnimatedContent(vm.screen, label = "screen", transitionSpec = {
             (fadeIn() + slideInHorizontally { it / 6 }) togetherWith fadeOut()
@@ -65,7 +64,7 @@ fun VaultScreen(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
             when (screen) {
                 Screen.Setup -> Setup(vm)
                 Screen.Locked -> Unlock(vm, biometric)
-                Screen.Unlocked -> Pages(vm, biometric)
+                Screen.Unlocked -> Pages(vm, biometric, reauth)
             }
         }
     }
