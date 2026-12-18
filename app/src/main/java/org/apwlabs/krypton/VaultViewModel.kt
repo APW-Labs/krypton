@@ -3,6 +3,10 @@ package org.apwlabs.krypton
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.os.PersistableBundle
@@ -21,6 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.apwlabs.krypton.crypto.CardRules
+import org.apwlabs.krypton.crypto.DocCrypto
 import org.apwlabs.krypton.crypto.ItemCrypto
 import org.apwlabs.krypton.crypto.UrlGuard
 import org.apwlabs.krypton.crypto.VaultKeys
@@ -32,10 +37,12 @@ import org.apwlabs.krypton.data.Item
 import org.apwlabs.krypton.data.Kind
 import org.apwlabs.krypton.data.LinkSecret
 import org.apwlabs.krypton.data.VaultIndex
+import java.io.FileInputStream
 import java.io.IOException
 import java.security.MessageDigest
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
+import kotlin.math.max
 import kotlin.time.Duration.Companion.milliseconds
 
 enum class Screen {
@@ -54,6 +61,7 @@ sealed interface Page {
     data class Link(val item: Item) : Page
     data class Password(val item: Item) : Page
     data class Card(val item: Item) : Page
+    data class Document(val item: Item) : Page
 }
 
 class VaultViewModel(
@@ -497,6 +505,63 @@ class VaultViewModel(
             }
             importing = false
             onDone(error)
+        }
+    }
+
+    fun documentDetails(id: Long): DocSecret? {
+        val key = vmk ?: return null
+        val blob = index?.secret(id) ?: return null
+        val plain = ItemCrypto.decrypt(key, Kind.Document.ordinal, id, blob)
+        return try {
+            DocSecret.unpack(plain)
+        } finally {
+            plain.fill(0)
+        }
+    }
+
+    suspend fun decodeDocument(id: Long, maxSide: Int): Bitmap? {
+        val key = vmk?.copyOf() ?: return null
+        val file = DocFiles.file(getApplication(), id)
+        fun open() =
+            DocCrypto.decrypt(key, Kind.Document.ordinal, id, FileInputStream(file).buffered())
+        return withContext(Dispatchers.IO) {
+            try {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                open().use { BitmapFactory.decodeStream(it, null, bounds) }
+                if (bounds.outWidth <= 0) return@withContext null
+                var sample = 1
+                while (max(bounds.outWidth, bounds.outHeight) / sample > maxSide) sample *= 2
+                val decoded = open().use {
+                    BitmapFactory.decodeStream(
+                        it,
+                        null,
+                        BitmapFactory.Options().apply { inSampleSize = sample })
+                }
+                    ?: return@withContext null
+                val degrees = when (open().use {
+                    ExifInterface(it).getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION,
+                        1
+                    )
+                }) {
+                    6 -> 90f; 3 -> 180f; 8 -> 270f; else -> 0f
+                }
+                if (degrees == 0f) decoded
+                else Bitmap.createBitmap(
+                    decoded,
+                    0,
+                    0,
+                    decoded.width,
+                    decoded.height,
+                    Matrix().apply { postRotate(degrees) },
+                    true
+                )
+                    .also { decoded.recycle() }
+            } catch (e: Exception) {
+                null
+            } finally {
+                key.fill(0)
+            }
         }
     }
 

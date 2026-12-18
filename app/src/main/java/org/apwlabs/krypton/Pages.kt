@@ -21,6 +21,7 @@ fun Pages(vm: VaultViewModel, biometric: (Boolean) -> Unit, reauth: () -> Unit) 
             Page.About -> AboutPage(vm)
             is Page.Link -> LinkPage(vm, page.item)
             is Page.Card -> CardPage(vm, page.item)
+            is Page.Document -> DocumentPage(vm, page.item)
         }
     }
 }
