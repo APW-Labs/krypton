@@ -97,13 +97,15 @@ fun SettingsPage(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                     summary = "Ask for fingerprint or password to view or open a saved link"
                 )
                 Choice(
-                    title = "Open links in",
-                    pref = Pref.LinkOpenMode,
-                    s = s,
-                    options = listOf(
-                        0 to "Private tab (recommended)",
-                        1 to "Browser"
+                    title = "Open links in", pref = Pref.LinkOpenMode, s = s, options = listOf(
+                        0 to "Private tab (recommended)", 1 to "Browser"
                     )
+                )
+                Toggle(
+                    title = "Save card security codes",
+                    pref = Pref.StoreCVV,
+                    s = s,
+                    summary = "Off is safer. Anyone who gets into your vault could then use the full card."
                 )
                 Choice(
                     title = "Clear clipboard after",

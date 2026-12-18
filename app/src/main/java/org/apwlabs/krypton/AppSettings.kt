@@ -10,7 +10,7 @@ enum class Pref(
     AutoLock(120), RevealSeconds(20), Theme(0), Dynamic(1), GenLength(20), GenSymbols(1), GenLookalike(
         1
     ),
-    ClipboardSeconds(30), ReauthSeconds(60), LinkAuth(0), LinkOpenMode(0)
+    ClipboardSeconds(30), ReauthSeconds(60), LinkAuth(0), LinkOpenMode(0), StoreCVV(0)
 }
 
 class AppSettings(context: Context) {
