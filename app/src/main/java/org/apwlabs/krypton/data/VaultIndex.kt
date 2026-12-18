@@ -49,7 +49,12 @@ class VaultIndex(context: Context, vmk: ByteArray) : AutoCloseable {
         buildList {
             while (c.moveToNext()) add(
                 Item(
-                    c.getLong(0), Kind.entries[c.getInt(1)], c.getString(2), c.getString(3), c.getLong(4), c.getLong(5)
+                    c.getLong(0),
+                    Kind.entries[c.getInt(1)],
+                    c.getString(2),
+                    c.getString(3),
+                    c.getLong(4),
+                    c.getLong(5)
                 )
             )
         }
@@ -81,9 +86,10 @@ class VaultIndex(context: Context, vmk: ByteArray) : AutoCloseable {
     }
 
     fun idsOf(kind: Kind): List<Long> =
-        db.rawQuery("SELECT id FROM items WHERE kind = ?", arrayOf(kind.ordinal.toString())).use { c ->
-            buildList { while (c.moveToNext()) add(c.getLong(0)) }
-        }
+        db.rawQuery("SELECT id FROM items WHERE kind = ?", arrayOf(kind.ordinal.toString()))
+            .use { c ->
+                buildList { while (c.moveToNext()) add(c.getLong(0)) }
+            }
 
 
     fun rewriteSecrets(kind: Kind, transform: (id: Long, blob: ByteArray) -> ByteArray): Int {
@@ -92,7 +98,12 @@ class VaultIndex(context: Context, vmk: ByteArray) : AutoCloseable {
         try {
             for (id in idsOf(kind)) {
                 val old = secret(id) ?: continue
-                db.update("secrets", ContentValues().apply { put("blob", transform(id, old)) }, "item_id = ?", arrayOf(id.toString()))
+                db.update(
+                    "secrets",
+                    ContentValues().apply { put("blob", transform(id, old)) },
+                    "item_id = ?",
+                    arrayOf(id.toString())
+                )
                 changed++
             }
             db.setTransactionSuccessful()
@@ -135,6 +146,13 @@ class VaultIndex(context: Context, vmk: ByteArray) : AutoCloseable {
             db.delete("secrets", "item_id = ?", arrayOf(id.toString()))
             db.delete("items", "id = ?", arrayOf(id.toString()))
             db.setTransactionSuccessful()
-        } finally { db.endTransaction() }
+        } finally {
+            db.endTransaction()
+        }
     }
+
+    fun secretIds(): Set<Long> =
+        db.rawQuery("SELECT item_id FROM secrets", arrayOf<String>()).use { c ->
+            buildSet { while (c.moveToNext()) add(c.getLong(0)) }
+        }
 }
