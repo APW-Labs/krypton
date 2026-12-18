@@ -38,6 +38,9 @@ import androidx.compose.ui.unit.dp
 fun SettingsPage(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
     val s = vm.settings
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
+    var confirmWipe by remember { mutableStateOf(false) }
+    var wiped by remember { mutableStateOf<Int?>(null) }
+
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection), topBar = {
             LargeTopAppBar(
@@ -107,6 +110,16 @@ fun SettingsPage(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                     s = s,
                     summary = "Off is safer. Anyone who gets into your vault could then use the full card."
                 )
+                Toggle(
+                    "Always confirm for cards",
+                    Pref.CardAuthAlways,
+                    s,
+                    "Ask every time, even right after confirming"
+                )
+                Entry(
+                    title = "Remove saved security codes",
+                    summary = "Erase codes already stored on your cards",
+                    onClick = { confirmWipe = true })
                 Choice(
                     title = "Clear clipboard after",
                     pref = Pref.ClipboardSeconds,
@@ -142,6 +155,25 @@ fun SettingsPage(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                     onClick = { vm.page = Page.About })
             }
         }
+    }
+    if (confirmWipe) AlertDialog(
+        onDismissRequest = { confirmWipe = false },
+        title = { Text("Remove security codes?") },
+        text = { Text("Codes saved on your cards will be erased. Card numbers stay.") },
+        confirmButton = {
+            TextButton(onClick = {
+                confirmWipe = false; vm.requireAuth(always = true) {
+                wiped = vm.removeSavedCodes()
+            }
+            }) { Text("Remove") }
+        },
+        dismissButton = { TextButton(onClick = { confirmWipe = false }) { Text("Cancel") } })
+    wiped?.let {
+        AlertDialog(
+            onDismissRequest = { wiped = null },
+            title = { Text("Done") },
+            text = { Text(if (it == 1) "1 card updated" else "$it cards updated") },
+            confirmButton = { TextButton(onClick = { wiped = null }) { Text("OK") } })
     }
 }
 
