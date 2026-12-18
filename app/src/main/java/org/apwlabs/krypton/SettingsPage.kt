@@ -111,10 +111,18 @@ fun SettingsPage(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                     summary = "Off is safer. Anyone who gets into your vault could then use the full card."
                 )
                 Toggle(
-                    "Always confirm for cards",
-                    Pref.CardAuthAlways,
-                    s,
-                    "Ask every time, even right after confirming"
+                    title = "Always confirm for cards",
+                    pref = Pref.CardAuthAlways,
+                    s = s,
+                    summary = "Ask every time, even right after confirming"
+                )
+                Choice(
+                    title = "Close document viewer after",
+                    pref = Pref.ViewerSeconds,
+                    s = s,
+                    options = listOf(
+                        30, 60, 120, 300
+                    ).map { it to if (it < 60) "$it seconds" else "${it / 60} min" }
                 )
                 Entry(
                     title = "Remove saved security codes",
