@@ -5,6 +5,10 @@
 
 package org.apwlabs.krypton
 
+import android.net.Uri
+import android.text.format.Formatter
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,10 +40,12 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedSecureTextField
@@ -66,6 +72,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -263,6 +270,16 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
     val expiry = remember { TextFieldState() }
     val cvv = remember { TextFieldState() }
     var cardError by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    var picked by remember { mutableStateOf<Uri?>(null) }
+    var docError by remember { mutableStateOf<String?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        vm.cancelExpectLeave()
+        if (uri != null) {
+            picked = uri; docError = null
+            if (title.text.isBlank()) title.setTextAndPlaceCursorAtEnd(vm.documentInfo(uri).first)
+        }
+    }
 
     LaunchedEffect(
         title.text.toString(), tags.text.toString(), user.text.length, password.text.length
@@ -344,12 +361,11 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
                     keyboardOptions = privateKeyboard
                 )
             }
-
             if (kind == Kind.Card) {
                 val digits = CardRules.normalize(number.text.toString())
                 OutlinedTextField(
-                    number,
-                    Modifier.fillMaxWidth(),
+                    state = number,
+                    modifier = Modifier.fillMaxWidth(),
                     label = { Text("Card number") },
                     isError = cardError != null,
                     supportingText = {
@@ -365,32 +381,58 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
                     lineLimits = TextFieldLineLimits.SingleLine
                 )
                 OutlinedTextField(
-                    holder,
-                    Modifier.fillMaxWidth(),
+                    state = holder,
+                    modifier = Modifier.fillMaxWidth(),
                     label = { Text("Cardholder name") },
                     keyboardOptions = privateKeyboard,
                     lineLimits = TextFieldLineLimits.SingleLine
                 )
                 OutlinedTextField(
-                    expiry,
-                    Modifier.fillMaxWidth(),
+                    state = expiry,
+                    modifier = Modifier.fillMaxWidth(),
                     label = { Text("Expiry (MM/YY)") },
                     keyboardOptions = privateKeyboard,
                     lineLimits = TextFieldLineLimits.SingleLine
                 )
                 if (vm.settings.flag(Pref.StoreCVV)) OutlinedSecureTextField(
-                    cvv,
-                    Modifier.fillMaxWidth(),
+                    state = cvv,
+                    modifier = Modifier.fillMaxWidth(),
                     label = { Text("Security code") },
                     keyboardOptions = numberKeyboard,
                     textObfuscationMode = TextObfuscationMode.Hidden
                 )
                 OutlinedTextField(
-                    notes,
-                    Modifier.fillMaxWidth(),
+                    state = notes,
+                    modifier = Modifier.fillMaxWidth(),
                     label = { Text("Notes") },
                     keyboardOptions = privateKeyboard
                 )
+            }
+            if (kind == Kind.Document) {
+                FilledTonalButton(
+                    onClick = { vm.expectLeave(); picker.launch(arrayOf("image/*")) },
+                    enabled = !vm.importing
+                ) {
+                    Text(if (picked == null) "Choose image" else "Choose another")
+                }
+                picked?.let { uri ->
+                    val (name, size) = remember(uri) { vm.documentInfo(uri) }
+                    Text(
+                        "$name · ${
+                            if (size >= 0) Formatter.formatShortFileSize(
+                                context, size
+                            ) else "size unknown"
+                        }", style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+                OutlinedTextField(
+                    state = notes,
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Notes") },
+                    keyboardOptions = privateKeyboard
+                )
+                docError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                if (vm.importing) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
 
             Button(
@@ -428,11 +470,17 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
                             }
                         }
 
-                        else -> vm.index?.add(kind, name, labels)
+                        Kind.Document -> {
+                            val uri = picked ?: return@onClick
+                            vm.importDocument(
+                                uri, name, labels, notes.text.toString()
+                            ) { err -> if (err == null) onSaved() else docError = err }
+                            return@onClick
+                        }
                     }
                     onSaved()
                 },
-                enabled = title.text.isNotBlank() && (kind != Kind.Password || password.text.isNotEmpty()) && (kind != Kind.Link || address.text.isNotEmpty()) && (kind != Kind.Card || (number.text.isNotEmpty() && expiry.text.isNotEmpty())),
+                enabled = title.text.isNotBlank() && (kind != Kind.Password || password.text.isNotEmpty()) && (kind != Kind.Link || address.text.isNotEmpty()) && (kind != Kind.Card || (number.text.isNotEmpty() && expiry.text.isNotEmpty())&& (kind != Kind.Document || (picked != null && !vm.importing))),
                 modifier = Modifier.align(Alignment.End)
             ) { Text("Save") }
             if (generating) GeneratorDialog(vm.settings, { generating = false }) { chars ->
