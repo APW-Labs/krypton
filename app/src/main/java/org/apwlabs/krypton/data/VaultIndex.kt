@@ -7,7 +7,9 @@ import java.io.File
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
-enum class Kind(val label: String) { Link("Links"), Password("Passwords"), Card("Cards"), Document("Documents") }
+enum class Kind(val label: String) {
+    Link("Links"), Password("Passwords"), Card("Cards"), Document("Documents"), Identity("IDs")
+}
 
 data class Item(
     val id: Long,
