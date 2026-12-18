@@ -48,6 +48,7 @@ sealed interface Page {
 
     data class Link(val item: Item) : Page
     data class Password(val item: Item) : Page
+    data class Card(val item: Item) : Page
 }
 
 class VaultViewModel(
