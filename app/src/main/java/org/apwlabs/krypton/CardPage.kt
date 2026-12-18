@@ -92,7 +92,7 @@ fun CardPage(vm: VaultViewModel, item: Item) {
         }
     }
 
-    fun load(use: (Shown) -> Unit) = vm.requireAuth {
+    fun load(use: (Shown) -> Unit) = vm.requireAuth(vm.settings.flag(Pref.CardAuthAlways)) {
         try {
             val s = vm.revealCard(item.id)
             if (s == null) failed = true
