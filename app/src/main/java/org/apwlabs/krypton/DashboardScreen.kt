@@ -77,10 +77,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import org.apwlabs.krypton.crypto.CardRules
+import org.apwlabs.krypton.crypto.IdRules
 import org.apwlabs.krypton.crypto.PasswordGenerator
 import org.apwlabs.krypton.data.Credentials
+import org.apwlabs.krypton.data.FieldKind
+import org.apwlabs.krypton.data.IdTemplates
 import org.apwlabs.krypton.data.Kind
 import org.apwlabs.krypton.ui.theme.colors
+import org.apwlabs.krypton.crypto.IdRules.Type as IdType
 
 private val Kind.icon
     get() = when (this) {
@@ -90,7 +94,7 @@ private val Kind.icon
         Kind.Document -> R.drawable.ic_document
         Kind.Identity -> R.drawable.ic_id
     }
-private val tileOrder = listOf(Kind.Password, Kind.Card, Kind.Link, Kind.Document)
+private val tileOrder = listOf(Kind.Password, Kind.Card, Kind.Link, Kind.Document, Kind.Identity)
 private val privateKeyboard =
     KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password)
 private val numberKeyboard =
@@ -113,21 +117,21 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
     Scaffold(modifier = Modifier.nestedScroll(scroll.nestedScrollConnection), topBar = {
         LargeTopAppBar(
             title = { Text("Krypton") }, actions = {
-                IconButton(onClick = {
-                    vm.page = Page.Settings
-                }) {
-                    Icon(painterResource(R.drawable.ic_settings), "Settings")
-                }
-                IconButton(onClick = vm::lock) {
-                    Icon(
-                        painterResource(R.drawable.ic_lock_outline),
-                        "Lock vault",
-                        Modifier.size(20.dp, 24.dp)
-                    )
-                }
-            }, expandedHeight = 128.dp, colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = colors.surface, scrolledContainerColor = colors.surface
-            ), scrollBehavior = scroll
+            IconButton(onClick = {
+                vm.page = Page.Settings
+            }) {
+                Icon(painterResource(R.drawable.ic_settings), "Settings")
+            }
+            IconButton(onClick = vm::lock) {
+                Icon(
+                    painterResource(R.drawable.ic_lock_outline),
+                    "Lock vault",
+                    Modifier.size(20.dp, 24.dp)
+                )
+            }
+        }, expandedHeight = 128.dp, colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = colors.surface, scrolledContainerColor = colors.surface
+        ), scrollBehavior = scroll
         )
     }, floatingActionButton = {
         ExtendedFloatingActionButton(
@@ -186,26 +190,26 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                             val (container, content) = item.kind.colors()
                             Entry(
                                 item.title, item.tags.ifEmpty { item.kind.label }, leading = {
-                                    Box(
-                                        Modifier
-                                            .size(40.dp)
-                                            .background(container, CircleShape),
-                                        Alignment.Center
-                                    ) {
-                                        Icon(
-                                            painterResource(item.kind.icon),
-                                            null,
-                                            Modifier.size(20.dp),
-                                            content
-                                        )
-                                    }
-                                }, onClick = when (item.kind) {
-                                    Kind.Password -> ({ vm.page = Page.Password(item) })
-                                    Kind.Link -> ({ vm.page = Page.Link(item) })
-                                    Kind.Card -> ({ vm.page = Page.Card(item) })
-                                    Kind.Document -> ({ vm.page = Page.Document(item) })
-                                    Kind.Identity -> ({})
+                                Box(
+                                    Modifier
+                                        .size(40.dp)
+                                        .background(container, CircleShape),
+                                    Alignment.Center
+                                ) {
+                                    Icon(
+                                        painterResource(item.kind.icon),
+                                        null,
+                                        Modifier.size(20.dp),
+                                        content
+                                    )
                                 }
+                            }, onClick = when (item.kind) {
+                                Kind.Password -> ({ vm.page = Page.Password(item) })
+                                Kind.Link -> ({ vm.page = Page.Link(item) })
+                                Kind.Card -> ({ vm.page = Page.Card(item) })
+                                Kind.Document -> ({ vm.page = Page.Document(item) })
+                                Kind.Identity -> ({ vm.page = Page.Id(item) })
+                            }
                             )
                         }
                     }
@@ -275,6 +279,10 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
     val context = LocalContext.current
     var picked by remember { mutableStateOf<Uri?>(null) }
     var docError by remember { mutableStateOf<String?>(null) }
+    var idType by remember { mutableStateOf(IdType.AADHAAR) }
+    var typePicked by remember { mutableStateOf(false) }
+    val idFields = remember { mutableMapOf<String, TextFieldState>() }
+    var idError by remember { mutableStateOf<String?>(null) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         vm.cancelExpectLeave()
         if (uri != null) {
@@ -436,6 +444,64 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
                 docError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (vm.importing) LinearProgressIndicator(Modifier.fillMaxWidth())
             }
+            if (kind == Kind.Identity) {
+                val numberText = idFields.getOrPut("number") { TextFieldState() }.text.toString()
+                val suggested = IdRules.suggest(numberText)
+                LaunchedEffect(suggested) {
+                    if (!typePicked && suggested != null) idType = suggested
+                }
+
+                Text(
+                    "Document type",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    IdTemplates.types.forEach { t ->
+                        FilterChip(
+                            idType == t,
+                            { idType = t; typePicked = true },
+                            { Text(t.label) })
+                    }
+                }
+                if (suggested != null && suggested != idType) Text(
+                    "This number looks like a ${suggested.label.lowercase()}",
+                    color = MaterialTheme.colorScheme.primary
+                )
+
+                IdTemplates.fields(idType).forEach { f ->
+                    val state = idFields.getOrPut(f.key) { TextFieldState() }
+                    val isNumber = f.key == "number" && numberText.isNotBlank()
+                    val bad =
+                        isNumber && IdRules.blocking(idType) && !IdRules.valid(idType, numberText)
+                    val hint: (@Composable () -> Unit)? = when {
+                        isNumber -> ({
+                            Text(
+                                when {
+                                    IdRules.valid(idType, numberText) -> "Looks valid"
+                                    IdRules.blocking(idType) -> "Doesn't look right"
+                                    else -> "Format not recognised, you can still save it"
+                                }
+                            )
+                        })
+
+                        f.kind == FieldKind.Date -> ({ Text("DD/MM/YYYY") })
+                        else -> null
+                    }
+                    OutlinedTextField(
+                        state,
+                        Modifier.fillMaxWidth(),
+                        label = { Text(f.label) },
+                        isError = bad,
+                        supportingText = hint,
+                        keyboardOptions = privateKeyboard,
+                        lineLimits = if (f.kind == FieldKind.Multiline) TextFieldLineLimits.MultiLine(
+                            minHeightInLines = 2
+                        ) else TextFieldLineLimits.SingleLine
+                    )
+                }
+                idError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
 
             Button(
                 onClick = onClick@{
@@ -480,11 +546,19 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
                             return@onClick
                         }
 
-                        else -> vm.index?.add(kind, name, labels)
+                        Kind.Identity -> {
+                            val values = IdTemplates.fields(idType)
+                                .associate { it.key to (idFields[it.key]?.text?.toString() ?: "") }
+                            val problem =
+                                vm.saveId(name.ifBlank { idType.label }, labels, idType, values)
+                            if (problem != null) {
+                                idError = problem; return@onClick
+                            }
+                        }
                     }
                     onSaved()
                 },
-                enabled = title.text.isNotBlank() && (kind != Kind.Password || password.text.isNotEmpty()) && (kind != Kind.Link || address.text.isNotEmpty()) && (kind != Kind.Card || (number.text.isNotEmpty() && expiry.text.isNotEmpty()) && (kind != Kind.Document || (picked != null && !vm.importing))),
+                enabled = title.text.isNotBlank() && (kind != Kind.Password || password.text.isNotEmpty()) && (kind != Kind.Link || address.text.isNotEmpty()) && (kind != Kind.Card || (number.text.isNotEmpty() && expiry.text.isNotEmpty()) && (kind != Kind.Document || (picked != null && !vm.importing)) && (kind != Kind.Identity || (idFields["name"]?.text?.isNotBlank() == true && idFields["number"]?.text?.isNotBlank() == true))),
                 modifier = Modifier.align(Alignment.End)
             ) { Text("Save") }
             if (generating) GeneratorDialog(vm.settings, { generating = false }) { chars ->
