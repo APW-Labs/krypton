@@ -47,7 +47,9 @@ class MainActivity : FragmentActivity() {
             }
             KryptonTheme(dark, vm.settings.flag(Pref.Dynamic)) {
                 Crossfade(splash, animationSpec = tween(600), label = "launch") {
-                    if (it) SplashScreen { splash = false } else VaultScreen(vm, ::biometric)
+                    if (it) SplashScreen { splash = false } else VaultScreen(
+                        vm, ::biometric, ::reauth
+                    )
                 }
             }
         }
@@ -58,8 +60,9 @@ class MainActivity : FragmentActivity() {
     }
 
     override fun onStop() {
-        if (!isChangingConfigurations) {
-            vm.foreground = false; vm.lock()
+        if (!isChangingConfigurations && vm.shouldLockOnLeave()) {
+            vm.foreground = false
+            vm.lock()
         }
         super.onStop()
     }
@@ -74,6 +77,26 @@ class MainActivity : FragmentActivity() {
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle(if (enroll) "Turn on biometric unlock" else "Unlock vault")
             .setAllowedAuthenticators(BIOMETRIC_STRONG).setNegativeButtonText("Cancel").build()
+        BiometricPrompt(this, ContextCompat.getMainExecutor(this), callback).authenticate(
+            info, BiometricPrompt.CryptoObject(cipher)
+        )
+    }
+
+    private fun reauth() {
+        val cipher = vm.reauthCipher() ?: run { vm.authFallback = true; return }
+        val callback = object : BiometricPrompt.AuthenticationCallback() {
+            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                result.cryptoObject?.cipher?.let { vm.onReauthBiometric(it) }
+            }
+
+            override fun onAuthenticationError(code: Int, message: CharSequence) {
+                if (code == BiometricPrompt.ERROR_NEGATIVE_BUTTON) vm.authFallback =
+                    true else vm.cancelAuth()
+            }
+        }
+        val info = BiometricPrompt.PromptInfo.Builder().setTitle("Confirm it's you")
+            .setAllowedAuthenticators(BIOMETRIC_STRONG).setNegativeButtonText("Use master password")
+            .build()
         BiometricPrompt(this, ContextCompat.getMainExecutor(this), callback).authenticate(
             info, BiometricPrompt.CryptoObject(cipher)
         )

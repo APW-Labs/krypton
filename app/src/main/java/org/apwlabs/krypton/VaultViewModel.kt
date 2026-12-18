@@ -3,9 +3,11 @@ package org.apwlabs.krypton
 import android.app.Application
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.net.Uri
 import android.os.Build
 import android.os.PersistableBundle
 import android.os.SystemClock
+import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -24,10 +26,13 @@ import org.apwlabs.krypton.crypto.UrlGuard
 import org.apwlabs.krypton.crypto.VaultKeys
 import org.apwlabs.krypton.data.CardSecret
 import org.apwlabs.krypton.data.Credentials
+import org.apwlabs.krypton.data.DocFiles
+import org.apwlabs.krypton.data.DocSecret
 import org.apwlabs.krypton.data.Item
 import org.apwlabs.krypton.data.Kind
 import org.apwlabs.krypton.data.LinkSecret
 import org.apwlabs.krypton.data.VaultIndex
+import java.io.IOException
 import java.security.MessageDigest
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
@@ -76,6 +81,9 @@ class VaultViewModel(
     var authFallback by mutableStateOf(false)
     var authError by mutableStateOf<String?>(null); private set
     var verifying by mutableStateOf(false); private set
+    var importing by mutableStateOf(false); private set
+    private var leaveExpected = false
+
     private var authedAt = 0L
     private var authFails = 0
 
@@ -231,6 +239,7 @@ class VaultViewModel(
         }
 
         index = VaultIndex(getApplication<Application>(), key)
+        index?.let { DocFiles.sweep(getApplication<Application>(), it.secretIds()) }
         vmk = key
         screen = Screen.Unlocked
         audit.record("unlocked")
@@ -322,6 +331,7 @@ class VaultViewModel(
     }
 
     fun deleteItem(id: Long) {
+        DocFiles.delete(getApplication(), id)
         index?.delete(id)
         page = Page.Home
     }
@@ -419,6 +429,75 @@ class VaultViewModel(
                 packed.fill(0); old.wipe()
             }
         } ?: 0
+    }
+
+    fun expectLeave() {
+        leaveExpected = true
+    }
+
+    fun cancelExpectLeave() {
+        leaveExpected = false
+    }
+
+    fun shouldLockOnLeave(): Boolean {
+        val expected = leaveExpected
+        leaveExpected = false
+        return !expected
+    }
+
+    fun documentInfo(uri: Uri): Pair<String, Long> {
+        getApplication<Application>().contentResolver.query(
+            uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null
+        )?.use { c ->
+            if (c.moveToFirst()) return (c.getString(0)
+                ?: "Document") to (if (c.isNull(1)) -1L else c.getLong(1))
+        }
+        return "Document" to -1L
+    }
+
+    fun importDocument(
+        uri: Uri, title: String, tags: String, notes: String, onDone: (String?) -> Unit
+    ) {
+        val key = vmk?.copyOf() ?: run { onDone("The vault is locked"); return }
+        val app = getApplication<Application>()
+        val (name, size) = documentInfo(uri)
+        if (size > DocFiles.MAX) {
+            key.fill(0); onDone("Files over 100 MB aren't supported"); return
+        }
+        importing = true
+        viewModelScope.launch {
+            val error = withContext(Dispatchers.IO) {
+                try {
+                    val mime = app.contentResolver.getType(uri) ?: "application/octet-stream"
+                    val idx = index ?: return@withContext "The vault is locked"
+                    idx.addWithSecret(Kind.Document, title, tags) { id ->
+                        try {
+                            val input =
+                                app.contentResolver.openInputStream(uri) ?: throw IOException(
+                                    "Can't read that file"
+                                )
+                            val bytes = input.use { DocFiles.write(app, key, id, it) }
+                            val packed = DocSecret(name, mime, bytes, notes).pack()
+                            try {
+                                ItemCrypto.encrypt(key, Kind.Document.ordinal, id, packed)
+                            } finally {
+                                packed.fill(0)
+                            }
+                        } catch (e: Exception) {
+                            DocFiles.delete(app, id)
+                            throw e
+                        }
+                    }
+                    null
+                } catch (e: Exception) {
+                    "Couldn't import that file"
+                } finally {
+                    key.fill(0)
+                }
+            }
+            importing = false
+            onDone(error)
+        }
     }
 
     override fun onCleared() = lock()
