@@ -254,7 +254,7 @@ fun DocumentPage(vm: VaultViewModel, item: Item) {
 }
 
 @Composable
-private fun Viewer(bmp: Bitmap, onTouch: () -> Unit, onClose: () -> Unit) {
+internal fun Viewer(bmp: Bitmap, onTouch: () -> Unit, onClose: () -> Unit) {
     DisposableEffect(bmp) { onDispose { bmp.recycle() } }
     var scale by remember { mutableFloatStateOf(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }

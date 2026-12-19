@@ -2,6 +2,9 @@
 
 package org.apwlabs.krypton
 
+import android.graphics.Bitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -41,18 +44,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.apwlabs.krypton.crypto.IdRules
+import org.apwlabs.krypton.data.DocFiles
 import org.apwlabs.krypton.data.IdSecret
 import org.apwlabs.krypton.data.IdTemplates
 import org.apwlabs.krypton.data.Item
@@ -60,9 +68,9 @@ import org.apwlabs.krypton.data.Kind
 import org.apwlabs.krypton.ui.theme.colors
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import kotlin.math.ceil
-import androidx.compose.ui.platform.LocalLocale
+import kotlin.math.max
+import kotlin.time.Duration.Companion.milliseconds
 
 private class Row3(val label: String, val value: String, val copy: String?)
 
@@ -79,6 +87,44 @@ fun IdPage(vm: VaultViewModel, item: Item) {
     val clipSeconds = vm.settings[Pref.ClipboardSeconds]
     val left = remember { Animatable(1f) }
     val secondsLeft by remember { derivedStateOf { ceil(left.value * seconds).toInt() } }
+    val context = LocalContext.current
+    var photo by remember { mutableStateOf<Bitmap?>(null) }
+    var photoNote by remember { mutableStateOf<String?>(null) }
+    var refresh by remember { mutableIntStateOf(0) }
+    var touched by remember { mutableIntStateOf(0) }
+    var pickSide by remember { mutableStateOf<DocFiles.Side?>(null) }
+    val maxSide = remember {
+        context.resources.displayMetrics.let {
+            max(
+                it.widthPixels, it.heightPixels
+            ) * 2
+        }
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        vm.cancelExpectLeave()
+        val side = pickSide
+        if (uri != null && side != null) {
+            photoNote = null
+            vm.attachPhoto(
+                item.id, side, { context.contentResolver.openInputStream(uri) }) { err ->
+                photoNote = err; refresh++
+            }
+        }
+    }
+    LaunchedEffect(photo, touched) {
+        if (photo != null) {
+            delay((vm.settings[Pref.ViewerSeconds] * 1000L).milliseconds); photo = null
+        }
+    }
+
+    fun viewPhoto(side: DocFiles.Side) = vm.requireAuth(vm.settings.flag(Pref.CardAuthAlways)) {
+        scope.launch {
+            val b = vm.decodeDocument(item.id, maxSide, side)
+            if (b == null) photoNote = "That photo couldn't be shown" else {
+                photoNote = null; photo = b
+            }
+        }
+    }
 
     LaunchedEffect(shown) {
         if (shown != null) {
@@ -114,11 +160,8 @@ fun IdPage(vm: VaultViewModel, item: Item) {
             .ifEmpty { listOf(Row3("Details", "Nothing else saved", null)) }
     } ?: listOf(Row3("Details", "Reveal to view", null))
 
-    Scaffold(
-        topBar = {
-        TopAppBar(
-            title = {},
-            navigationIcon = {
+    Scaffold(topBar = {
+        TopAppBar(title = {}, navigationIcon = {
             IconButton(onClick = { vm.page = Page.Home }) {
                 Icon(
                     painterResource(id = R.drawable.ic_back), contentDescription = "Back"
@@ -225,7 +268,15 @@ fun IdPage(vm: VaultViewModel, item: Item) {
                         if (failed) Text("This item couldn't be decrypted", color = c.error)
                         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
                             Button(
-                                onClick = { load { s -> s.values["number"]?.let { copy("Number", it) } } },
+                                onClick = {
+                                    load { s ->
+                                        s.values["number"]?.let {
+                                            copy(
+                                                "Number", it
+                                            )
+                                        }
+                                    }
+                                },
                                 modifier = Modifier
                                     .weight(1f)
                                     .height(56.dp),
@@ -237,7 +288,11 @@ fun IdPage(vm: VaultViewModel, item: Item) {
                                 Spacer(Modifier.width(8.dp)); Text("Copy number", maxLines = 1)
                             }
                             FilledTonalButton(
-                                onClick = { if (shown != null) shown = null else load { shown = it } },
+                                onClick = {
+                                    if (shown != null) shown = null else load {
+                                        shown = it
+                                    }
+                                },
                                 modifier = Modifier.height(56.dp),
                                 shapes = ButtonDefaults.shapes()
                             ) {
@@ -292,6 +347,35 @@ fun IdPage(vm: VaultViewModel, item: Item) {
                 }
             }
 
+            Text(
+                text = "Photos",
+                modifier = Modifier.padding(start = 8.dp, top = 8.dp),
+                color = c.primary,
+                style = MaterialTheme.typography.titleSmall
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                DocFiles.Side.entries.forEachIndexed { i, side ->
+                    val exists =
+                        remember(refresh) { DocFiles.file(context, item.id, side).exists() }
+                    PhotoRow(
+                        title = "${side.tag.replaceFirstChar { it.uppercase() }} photo",
+                        exists = exists,
+                        busy = vm.importing,
+                        shape = RoundedCornerShape(
+                            topStart = if (i == 0) 28.dp else 4.dp,
+                            topEnd = if (i == 0) 28.dp else 4.dp,
+                            bottomEnd = if (i == DocFiles.Side.entries.lastIndex) 28.dp else 4.dp,
+                            bottomStart = if (i == DocFiles.Side.entries.lastIndex) 28.dp else 4.dp
+                        ),
+                        onView = { viewPhoto(side) },
+                        onPick = {
+                            pickSide = side; vm.expectLeave(); picker.launch(arrayOf("image/*"))
+                        },
+                        onRemove = { vm.removePhoto(item.id, side); refresh++ })
+                }
+            }
+            photoNote?.let { Text(it, Modifier.padding(horizontal = 8.dp), c.error) }
+
             val fmt = SimpleDateFormat("d MMM yyyy", LocalLocale.current.platformLocale)
             val made = fmt.format(Date(if (item.created > 0) item.created else item.updated))
             Text(
@@ -302,11 +386,61 @@ fun IdPage(vm: VaultViewModel, item: Item) {
             )
         }
     }
-
+    photo?.let { Viewer(it, onTouch = { touched++ }, onClose = { photo = null }) }
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         title = { Text("Delete this ID?") },
         text = { Text("It will be permanently removed from this device.") },
         confirmButton = { TextButton({ vm.deleteItem(item.id) }) { Text("Delete") } },
         dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } })
+}
+
+@Composable
+private fun PhotoRow(
+    title: String,
+    exists: Boolean,
+    busy: Boolean,
+    shape: RoundedCornerShape,
+    onView: () -> Unit,
+    onPick: () -> Unit,
+    onRemove: () -> Unit
+) {
+    var menu by remember { mutableStateOf(false) }
+    Block(shape) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 24.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    if (exists) "Encrypted on this device" else "Not added",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            if (exists) {
+                TextButton(onClick = onView) { Text("View") }
+                Box {
+                    IconButton(onClick = { menu = true }) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_more),
+                            contentDescription = "More"
+                        )
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Replace") },
+                            onClick = { menu = false; onPick() })
+                        DropdownMenuItem(
+                            text = { Text("Remove") },
+                            onClick = { menu = false; onRemove() })
+                    }
+                }
+            } else TextButton(onClick = onPick, enabled = !busy) { Text("Add") }
+        }
+    }
 }
