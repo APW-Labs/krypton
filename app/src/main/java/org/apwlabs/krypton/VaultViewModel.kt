@@ -6,7 +6,7 @@ import android.content.ClipboardManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.media.ExifInterface
+import androidx.exifinterface.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.os.PersistableBundle
@@ -41,6 +41,7 @@ import org.apwlabs.krypton.data.LinkSecret
 import org.apwlabs.krypton.data.VaultIndex
 import java.io.FileInputStream
 import java.io.IOException
+import java.io.InputStream
 import java.security.MessageDigest
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
@@ -522,11 +523,15 @@ class VaultViewModel(
         }
     }
 
-    suspend fun decodeDocument(id: Long, maxSide: Int): Bitmap? {
+    suspend fun decodeDocument(id: Long, maxSide: Int, side: DocFiles.Side? = null): Bitmap? {
         val key = vmk?.copyOf() ?: return null
-        val file = DocFiles.file(getApplication(), id)
-        fun open() =
-            DocCrypto.decrypt(key, Kind.Document.ordinal, id, FileInputStream(file).buffered())
+        val file = DocFiles.file(getApplication(), id, side)
+        fun open() = DocCrypto.decrypt(
+            key,
+            DocFiles.kindOf(side).ordinal,
+            DocFiles.bindId(id, side),
+            FileInputStream(file).buffered()
+        )
         return withContext(Dispatchers.IO) {
             try {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -571,8 +576,7 @@ class VaultViewModel(
         if (clean["name"].isNullOrEmpty()) return "Enter the name on the document"
         val number = clean["number"] ?: return "Enter the document number"
         if (IdRules.blocking(type) && !IdRules.valid(
-                type,
-                number
+                type, number
             )
         ) return "That ${type.label.lowercase()} number doesn't look right"
         clean["number"] = IdRules.normalize(number)
@@ -599,6 +603,29 @@ class VaultViewModel(
             plain.fill(0)
         }
     }
+
+    fun attachPhoto(id: Long, side: DocFiles.Side, open: () -> InputStream?, onDone: (String?) -> Unit) {
+        val key = vmk?.copyOf() ?: run { onDone("The vault is locked"); return }
+        val app = getApplication<Application>()
+        importing = true
+        viewModelScope.launch {
+            val error = withContext(Dispatchers.IO) {
+                try {
+                    val input = open() ?: throw IOException("Can't read that file")
+                    input.use { DocFiles.write(app, key, id, it, side) }
+                    null
+                } catch (e: Exception) {
+                    "Couldn't add that photo"
+                } finally {
+                    key.fill(0)
+                }
+            }
+            importing = false
+            onDone(error)
+        }
+    }
+
+    fun removePhoto(id: Long, side: DocFiles.Side) { DocFiles.file(getApplication(), id, side).delete() }
 
     override fun onCleared() = lock()
 }
