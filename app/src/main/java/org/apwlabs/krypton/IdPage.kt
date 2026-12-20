@@ -104,6 +104,16 @@ fun IdPage(vm: VaultViewModel, item: Item) {
             ) * 2
         }
     }
+
+    fun afterAttach(side: DocFiles.Side, err: String?) {
+        photoNote = err
+        refresh++
+        if (err == null && side == DocFiles.Side.Front && !DocFiles.file(
+                context, item.id, DocFiles.Side.Back
+            ).exists()
+        ) offerBack = true
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         vm.cancelExpectLeave()
         val side = pickSide
@@ -113,14 +123,7 @@ fun IdPage(vm: VaultViewModel, item: Item) {
                 id = item.id,
                 side = side,
                 open = { context.contentResolver.openInputStream(uri) }) { err ->
-                photoNote = err
-                refresh++
-                if (err == null && side == DocFiles.Side.Front && !DocFiles.file(
-                        context,
-                        item.id,
-                        DocFiles.Side.Back
-                    ).exists()
-                ) offerBack = true
+                afterAttach(side, err)
             }
         }
     }
@@ -410,7 +413,8 @@ fun IdPage(vm: VaultViewModel, item: Item) {
         confirmButton = { TextButton({ vm.deleteItem(item.id) }) { Text("Delete") } },
         dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } })
     if (offerBack) AlertDialog(
-        onDismissRequest = { offerBack = false }, title = { Text("Front saved") },
+        onDismissRequest = { offerBack = false },
+        title = { Text("Front saved") },
         text = { Text("Scan the back of this document now?") },
         confirmButton = {
             TextButton({
@@ -422,11 +426,9 @@ fun IdPage(vm: VaultViewModel, item: Item) {
     scanSide?.let { side ->
         ScanDialog(vm, onClose = { scanSide = null }) { jpeg ->
             scanSide = null
-            vm.attachPhoto(
-                item.id, side, { ByteArrayInputStream(jpeg) }) { err ->
+            vm.attachPhoto(item.id, side, { ByteArrayInputStream(jpeg) }) { err ->
                 jpeg.fill(0)
-                photoNote = err
-                refresh++
+                afterAttach(side, err)
             }
         }
     }
@@ -471,11 +473,11 @@ private fun PhotoRow(
                             contentDescription = "More"
                         )
                     }
-                    DropdownMenuItem(text = { Text("Scan again") }, onClick = {
-                        menu = false
-                        onScan()
-                    })
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("Scan again") }, onClick = {
+                            menu = false
+                            onScan()
+                        })
                         DropdownMenuItem(text = { Text("Replace") }, onClick = {
                             menu = false
                             onPick()
