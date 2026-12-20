@@ -5,18 +5,50 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
+import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
@@ -32,6 +64,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.apwlabs.krypton.R
 import org.apwlabs.krypton.VaultViewModel
+import java.util.concurrent.Executors
 
 @Composable
 fun ScanDialog(vm: VaultViewModel, onClose: () -> Unit) {
@@ -43,6 +76,12 @@ fun ScanDialog(vm: VaultViewModel, onClose: () -> Unit) {
     var granted by remember { mutableStateOf(hasPermission()) }
     var asked by remember { mutableStateOf(false) }
     var cameraFailed by remember { mutableStateOf(false) }
+
+    val engineOk = remember { Cv.ready }
+    var found by remember { mutableStateOf<Overlay?>(null) }
+    val mainExecutor = remember { ContextCompat.getMainExecutor(context) }
+    val detector =
+        remember { DocumentDetector { result -> mainExecutor.execute { found = result } } }
 
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         vm.cancelExpectLeave()
@@ -56,20 +95,35 @@ fun ScanDialog(vm: VaultViewModel, onClose: () -> Unit) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { granted = hasPermission() }
 
     Dialog(
-        onClose,
-        DialogProperties(usePlatformDefaultWidth = false, securePolicy = SecureFlagPolicy.SecureOn)
+        onDismissRequest = onClose, properties = DialogProperties(
+            usePlatformDefaultWidth = false, securePolicy = SecureFlagPolicy.SecureOn
+        )
     ) {
-        Surface(Modifier.fillMaxSize(), color = Color.Black) {
-            Box(Modifier.fillMaxSize()) {
+        Surface(modifier = Modifier.fillMaxSize(), color = Color.Black) {
+            Box(modifier = Modifier.fillMaxSize()) {
                 when {
-                    granted && !cameraFailed -> CameraPreview(LocalLifecycleOwner.current) {
-                        cameraFailed = true
+                    !engineOk -> Message(
+                        text = "The scanner engine couldn't start.",
+                        action = "Close",
+                        onAction = onClose
+                    )
+
+                    granted && !cameraFailed -> {
+                        CameraPreview(
+                            owner = LocalLifecycleOwner.current, analyzer = detector
+                        ) { cameraFailed = true }
+                        DetectionOverlay(found, Modifier.fillMaxSize())
                     }
 
-                    cameraFailed -> Message("The camera couldn't be started.", "Close", onClose)
+                    cameraFailed -> Message(
+                        text = "The camera couldn't be started.",
+                        action = "Close",
+                        onAction = onClose
+                    )
+
                     asked -> Message(
-                        "Camera access is needed to scan documents. The photo never leaves the app.",
-                        "Open settings"
+                        text = "Camera access is needed to scan documents. The photo never leaves the app.",
+                        action = "Open settings"
                     ) {
                         vm.expectLeave()
                         context.startActivity(
@@ -81,22 +135,34 @@ fun ScanDialog(vm: VaultViewModel, onClose: () -> Unit) {
                     }
                 }
                 IconButton(
-                    onClose, Modifier
+                    onClick = onClose,
+                    modifier = Modifier
                         .align(Alignment.TopEnd)
                         .statusBarsPadding()
                         .padding(8.dp)
                 ) {
-                    Icon(painterResource(R.drawable.ic_close), "Close", tint = Color.White)
+                    Icon(
+                        painterResource(id = R.drawable.ic_close),
+                        contentDescription = "Close",
+                        tint = Color.White
+                    )
                 }
-                if (granted && !cameraFailed) Text(
-                    "Place the document on a plain, dark surface",
-                    Modifier
+                if (granted && !cameraFailed && engineOk) Column(
+                    modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .navigationBarsPadding()
-                        .padding(24.dp),
-                    Color.White,
-                    textAlign = TextAlign.Center
-                )
+                        .padding(all = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    val o = found
+                    Text(
+                        text = when {
+                            o == null -> "Place the document on a plain, dark surface"; o.ready -> "Got it"; else -> "Hold steady…"
+                        }, color = Color.White, textAlign = TextAlign.Center
+                    )
+                    if (o != null) LinearProgressIndicator({ o.progress }, Modifier.width(160.dp))
+                }
             }
         }
     }
@@ -104,17 +170,21 @@ fun ScanDialog(vm: VaultViewModel, onClose: () -> Unit) {
 
 @Composable
 private fun Message(text: String, action: String, onAction: () -> Unit) = Column(
-    Modifier
+    modifier = Modifier
         .fillMaxSize()
-        .padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally
+        .padding(all = 32.dp),
+    verticalArrangement = Arrangement.Center,
+    horizontalAlignment = Alignment.CenterHorizontally
 ) {
     Text(text, color = Color.White, textAlign = TextAlign.Center)
     Spacer(Modifier.height(16.dp))
-    FilledTonalButton(onAction) { Text(action) }
+    FilledTonalButton(onClick = onAction) { Text(action) }
 }
 
 @Composable
-private fun CameraPreview(owner: LifecycleOwner, onError: () -> Unit) {
+private fun CameraPreview(
+    owner: LifecycleOwner, analyzer: ImageAnalysis.Analyzer, onError: () -> Unit
+) {
     val context = LocalContext.current
     val view = remember {
         PreviewView(context).apply {
@@ -122,6 +192,7 @@ private fun CameraPreview(owner: LifecycleOwner, onError: () -> Unit) {
             scaleType = PreviewView.ScaleType.FIT_CENTER
         }
     }
+    val executor = remember { Executors.newSingleThreadExecutor() }
     DisposableEffect(owner) {
         var disposed = false
         val future = ProcessCameraProvider.getInstance(context)
@@ -129,10 +200,25 @@ private fun CameraPreview(owner: LifecycleOwner, onError: () -> Unit) {
             if (disposed) return@addListener
             try {
                 val provider = future.get()
-                val preview =
-                    Preview.Builder().build().also { it.surfaceProvider = view.surfaceProvider }
+                val ratio = AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY
+                val preview = Preview.Builder().setResolutionSelector(
+                        ResolutionSelector.Builder().setAspectRatioStrategy(ratio).build()
+                    ).build().also { it.surfaceProvider = view.surfaceProvider }
+                val analysis = ImageAnalysis.Builder().setResolutionSelector(
+                        ResolutionSelector.Builder().setAspectRatioStrategy(ratio)
+                            .setResolutionStrategy(
+                                ResolutionStrategy(
+                                    Size(640, 480),
+                                    ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
+                                )
+                            ).build()
+                    ).setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888).build()
+                    .also { it.setAnalyzer(executor, analyzer) }
                 provider.unbindAll()
-                provider.bindToLifecycle(owner, CameraSelector.DEFAULT_BACK_CAMERA, preview)
+                provider.bindToLifecycle(
+                    owner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis
+                )
             } catch (e: Exception) {
                 onError()
             }
@@ -140,7 +226,29 @@ private fun CameraPreview(owner: LifecycleOwner, onError: () -> Unit) {
         onDispose {
             disposed = true
             if (future.isDone) runCatching { future.get().unbindAll() }
+            executor.shutdown()
         }
     }
-    AndroidView({ view }, Modifier.fillMaxSize())
+    AndroidView(factory = { view }, Modifier.fillMaxSize())
+}
+
+@Composable
+private fun DetectionOverlay(overlay: Overlay?, modifier: Modifier) {
+    val steady = MaterialTheme.colorScheme.primary
+    Canvas(modifier) {
+        val o = overlay ?: return@Canvas
+        val (w, h) = if (size.width / size.height > o.aspect) (size.height * o.aspect) to size.height
+        else size.width to (size.width / o.aspect)
+        val left = (size.width - w) / 2;
+        val top = (size.height - h) / 2
+        val pts =
+            o.quad.points.map { Offset(left + (it.x * w).toFloat(), top + (it.y * h).toFloat()) }
+        val path = Path().apply {
+            moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { lineTo(it.x, it.y) }; close()
+        }
+        val color = lerp(start = Color.White, stop = steady, fraction = o.progress)
+        drawPath(path, color.copy(alpha = 0.18f))
+        drawPath(path, color, style = Stroke(width = 3.dp.toPx(), join = StrokeJoin.Round))
+        pts.forEach { drawCircle(color, radius = 7.dp.toPx(), center = it) }
+    }
 }
