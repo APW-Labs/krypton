@@ -48,6 +48,7 @@ import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -60,12 +61,14 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,7 +86,11 @@ import org.apwlabs.krypton.data.Credentials
 import org.apwlabs.krypton.data.FieldKind
 import org.apwlabs.krypton.data.IdTemplates
 import org.apwlabs.krypton.data.Kind
+import org.apwlabs.krypton.scan.ScanDialog
 import org.apwlabs.krypton.ui.theme.colors
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import org.apwlabs.krypton.crypto.IdRules.Type as IdType
 
 private val Kind.icon
@@ -117,21 +124,21 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
     Scaffold(modifier = Modifier.nestedScroll(scroll.nestedScrollConnection), topBar = {
         LargeTopAppBar(
             title = { Text("Krypton") }, actions = {
-            IconButton(onClick = {
-                vm.page = Page.Settings
-            }) {
-                Icon(painterResource(R.drawable.ic_settings), "Settings")
-            }
-            IconButton(onClick = vm::lock) {
-                Icon(
-                    painterResource(R.drawable.ic_lock_outline),
-                    "Lock vault",
-                    Modifier.size(20.dp, 24.dp)
-                )
-            }
-        }, expandedHeight = 128.dp, colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = colors.surface, scrolledContainerColor = colors.surface
-        ), scrollBehavior = scroll
+                IconButton(onClick = {
+                    vm.page = Page.Settings
+                }) {
+                    Icon(painterResource(R.drawable.ic_settings), "Settings")
+                }
+                IconButton(onClick = vm::lock) {
+                    Icon(
+                        painterResource(R.drawable.ic_lock_outline),
+                        "Lock vault",
+                        Modifier.size(20.dp, 24.dp)
+                    )
+                }
+            }, expandedHeight = 128.dp, colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = colors.surface, scrolledContainerColor = colors.surface
+            ), scrollBehavior = scroll
         )
     }, floatingActionButton = {
         ExtendedFloatingActionButton(
@@ -190,26 +197,26 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                             val (container, content) = item.kind.colors()
                             Entry(
                                 item.title, item.tags.ifEmpty { item.kind.label }, leading = {
-                                Box(
-                                    Modifier
-                                        .size(40.dp)
-                                        .background(container, CircleShape),
-                                    Alignment.Center
-                                ) {
-                                    Icon(
-                                        painterResource(item.kind.icon),
-                                        null,
-                                        Modifier.size(20.dp),
-                                        content
-                                    )
+                                    Box(
+                                        Modifier
+                                            .size(40.dp)
+                                            .background(container, CircleShape),
+                                        Alignment.Center
+                                    ) {
+                                        Icon(
+                                            painterResource(item.kind.icon),
+                                            null,
+                                            Modifier.size(20.dp),
+                                            content
+                                        )
+                                    }
+                                }, onClick = when (item.kind) {
+                                    Kind.Password -> ({ vm.page = Page.Password(item) })
+                                    Kind.Link -> ({ vm.page = Page.Link(item) })
+                                    Kind.Card -> ({ vm.page = Page.Card(item) })
+                                    Kind.Document -> ({ vm.page = Page.Document(item) })
+                                    Kind.Identity -> ({ vm.page = Page.Id(item) })
                                 }
-                            }, onClick = when (item.kind) {
-                                Kind.Password -> ({ vm.page = Page.Password(item) })
-                                Kind.Link -> ({ vm.page = Page.Link(item) })
-                                Kind.Card -> ({ vm.page = Page.Card(item) })
-                                Kind.Document -> ({ vm.page = Page.Document(item) })
-                                Kind.Identity -> ({ vm.page = Page.Id(item) })
-                            }
                             )
                         }
                     }
@@ -283,6 +290,10 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
     var typePicked by remember { mutableStateOf(false) }
     val idFields = remember { mutableMapOf<String, TextFieldState>() }
     var idError by remember { mutableStateOf<String?>(null) }
+    var scanning by remember { mutableStateOf(false) }
+    var scanned by remember { mutableStateOf<ByteArray?>(null) }
+    val latestScan by rememberUpdatedState(scanned)
+    DisposableEffect(Unit) { onDispose { latestScan?.fill(0) } }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         vm.cancelExpectLeave()
         if (uri != null) {
@@ -419,16 +430,30 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
                 )
             }
             if (kind == Kind.Document) {
-                FilledTonalButton(
-                    onClick = { vm.expectLeave(); picker.launch(arrayOf("image/*")) },
-                    enabled = !vm.importing
-                ) {
-                    Text(if (picked == null) "Choose image" else "Choose another")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilledTonalButton(
+                        onClick = { scanning = true }, enabled = !vm.importing
+                    ) { Text(if (scanned == null) "Scan" else "Scan again") }
+                    OutlinedButton(
+                        onClick = {
+                            vm.expectLeave()
+                            picker.launch(arrayOf("image/*"))
+                        }, enabled = !vm.importing
+                    ) {
+                        Text(text = if (picked == null) "Choose image" else "Choose another")
+                    }
                 }
-                picked?.let { uri ->
+                if (scanned != null) Text(
+                    text = "Scan ready · ${
+                        Formatter.formatShortFileSize(
+                            context, scanned!!.size.toLong()
+                        )
+                    }", style = MaterialTheme.typography.bodyMedium
+                )
+                else picked?.let { uri ->
                     val (name, size) = remember(uri) { vm.documentInfo(uri) }
                     Text(
-                        "$name · ${
+                        text = "$name · ${
                             if (size >= 0) Formatter.formatShortFileSize(
                                 context, size
                             ) else "size unknown"
@@ -443,6 +468,17 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
                 )
                 docError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 if (vm.importing) LinearProgressIndicator(Modifier.fillMaxWidth())
+            }
+            if (scanning) ScanDialog(vm, onClose = { scanning = false }) { jpeg ->
+                scanned?.fill(0)
+                scanned = jpeg
+                picked = null
+                scanning = false
+                if (title.text.isBlank()) title.setTextAndPlaceCursorAtEnd(
+                    "Scan " + SimpleDateFormat(
+                        "d MMM", Locale.getDefault()
+                    ).format(Date())
+                )
             }
             if (kind == Kind.Identity) {
                 val numberText = idFields.getOrPut("number") { TextFieldState() }.text.toString()
@@ -539,10 +575,26 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
                         }
 
                         Kind.Document -> {
-                            val uri = picked ?: return@onClick
-                            vm.importDocument(
-                                uri, name, labels, notes.text.toString()
-                            ) { err -> if (err == null) onSaved() else docError = err }
+                            val scan = scanned
+                            val done: (String?) -> Unit = { err ->
+                                if (err == null) {
+                                    scan?.fill(0); scanned = null; onSaved()
+                                } else docError = err
+                            }
+                            if (scan != null) vm.importScan(
+                                scan,
+                                name,
+                                labels,
+                                notes.text.toString(),
+                                done
+                            )
+                            else vm.importDocument(
+                                picked ?: return@onClick,
+                                name,
+                                labels,
+                                notes.text.toString(),
+                                done
+                            )
                             return@onClick
                         }
 
@@ -558,7 +610,7 @@ private fun AddSheet(vm: VaultViewModel, onDismiss: () -> Unit, onSaved: () -> U
                     }
                     onSaved()
                 },
-                enabled = title.text.isNotBlank() && (kind != Kind.Password || password.text.isNotEmpty()) && (kind != Kind.Link || address.text.isNotEmpty()) && (kind != Kind.Card || (number.text.isNotEmpty() && expiry.text.isNotEmpty()) && (kind != Kind.Document || (picked != null && !vm.importing)) && (kind != Kind.Identity || (idFields["name"]?.text?.isNotBlank() == true && idFields["number"]?.text?.isNotBlank() == true))),
+                enabled = title.text.isNotBlank() && (kind != Kind.Password || password.text.isNotEmpty()) && (kind != Kind.Link || address.text.isNotEmpty()) && (kind != Kind.Card || (number.text.isNotEmpty() && expiry.text.isNotEmpty()) && (kind != Kind.Document || ((picked != null || scanned != null) && !vm.importing)) && (kind != Kind.Identity || (idFields["name"]?.text?.isNotBlank() == true && idFields["number"]?.text?.isNotBlank() == true))),
                 modifier = Modifier.align(Alignment.End)
             ) { Text("Save") }
             if (generating) GeneratorDialog(vm.settings, { generating = false }) { chars ->
