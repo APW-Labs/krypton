@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.PersistableBundle
 import android.os.SystemClock
 import android.provider.OpenableColumns
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -30,6 +31,7 @@ import org.apwlabs.krypton.crypto.IdRules
 import org.apwlabs.krypton.crypto.ItemCrypto
 import org.apwlabs.krypton.crypto.UrlGuard
 import org.apwlabs.krypton.crypto.VaultKeys
+import org.apwlabs.krypton.data.AuditEvent
 import org.apwlabs.krypton.data.CardSecret
 import org.apwlabs.krypton.data.Credentials
 import org.apwlabs.krypton.data.DocFiles
@@ -38,6 +40,7 @@ import org.apwlabs.krypton.data.IdSecret
 import org.apwlabs.krypton.data.Item
 import org.apwlabs.krypton.data.Kind
 import org.apwlabs.krypton.data.LinkSecret
+import org.apwlabs.krypton.data.LockedJournal
 import org.apwlabs.krypton.data.VaultIndex
 import java.io.ByteArrayInputStream
 import java.io.FileInputStream
@@ -99,6 +102,7 @@ class VaultViewModel(
 
     private var authedAt = 0L
     private var authFails = 0
+    private val journal = LockedJournal(app)
 
     private fun recentlyAuthed(): Boolean {
         val window = settings[Pref.ReauthSeconds]
@@ -229,7 +233,7 @@ class VaultViewModel(
             try {
                 open(withContext(Dispatchers.Default + NonCancellable) { work() })
             } catch (e: AEADBadTagException) {
-                audit.record("unlock_failed")
+                journal.record(AuditEvent.UnlockFailed)
                 message = "Wrong master password"
             } catch (e: VaultKeys.Damaged) {
                 message = "Vault data is damaged or was moved from another device"
@@ -251,11 +255,18 @@ class VaultViewModel(
             return
         }
 
-        index = VaultIndex(getApplication<Application>(), key)
-        index?.let { DocFiles.sweep(getApplication<Application>(), it.secretIds()) }
+        val opened = VaultIndex(getApplication<Application>(), key)
+        runCatching {
+            opened.audit.appendAll(journal.read())
+            journal.clear()
+            opened.audit.append(AuditEvent.Unlocked)
+            Log.d("Audit", "entries=${opened.audit.count()} verdict=${opened.audit.verify()}")
+        }
+        index = opened
         vmk = key
         screen = Screen.Unlocked
-        audit.record("unlocked")
+        authedAt = SystemClock.elapsedRealtime()
+        touch()
         touch()
     }
 
@@ -469,11 +480,7 @@ class VaultViewModel(
     }
 
     fun importDocument(
-        uri: Uri,
-        title: String,
-        tags: String,
-        notes: String,
-        onDone: (String?) -> Unit
+        uri: Uri, title: String, tags: String, notes: String, onDone: (String?) -> Unit
     ) {
         val (name, size) = documentInfo(uri)
         if (size > DocFiles.MAX) {
@@ -481,31 +488,30 @@ class VaultViewModel(
         }
         val app = getApplication<Application>()
         importStream(
-            name, app.contentResolver.getType(uri) ?: "application/octet-stream",
-            { app.contentResolver.openInputStream(uri) }, title, tags, notes, onDone
-        )
-    }
-
-    fun importScan(
-        jpeg: ByteArray,
-        title: String,
-        tags: String,
-        notes: String,
-        onDone: (String?) -> Unit
-    ) =
-        importStream(
-            "Scan.jpg",
-            "image/jpeg",
-            { ByteArrayInputStream(jpeg) },
+            name,
+            app.contentResolver.getType(uri) ?: "application/octet-stream",
+            { app.contentResolver.openInputStream(uri) },
             title,
             tags,
             notes,
             onDone
         )
+    }
+
+    fun importScan(
+        jpeg: ByteArray, title: String, tags: String, notes: String, onDone: (String?) -> Unit
+    ) = importStream(
+        "Scan.jpg", "image/jpeg", { ByteArrayInputStream(jpeg) }, title, tags, notes, onDone
+    )
 
     private fun importStream(
-        name: String, mime: String, open: () -> InputStream?,
-        title: String, tags: String, notes: String, onDone: (String?) -> Unit
+        name: String,
+        mime: String,
+        open: () -> InputStream?,
+        title: String,
+        tags: String,
+        notes: String,
+        onDone: (String?) -> Unit
     ) {
         val key = vmk?.copyOf() ?: run { onDone("The vault is locked"); return }
         val app = getApplication<Application>()
@@ -518,10 +524,7 @@ class VaultViewModel(
                         try {
                             val bytes = (open() ?: throw IOException("Can't read that file")).use {
                                 DocFiles.write(
-                                    app,
-                                    key,
-                                    id,
-                                    it
+                                    app, key, id, it
                                 )
                             }
                             val packed = DocSecret(name, mime, bytes, notes).pack()
@@ -640,10 +643,7 @@ class VaultViewModel(
     }
 
     fun attachPhoto(
-        id: Long,
-        side: DocFiles.Side,
-        open: () -> InputStream?,
-        onDone: (String?) -> Unit
+        id: Long, side: DocFiles.Side, open: () -> InputStream?, onDone: (String?) -> Unit
     ) {
         val key = vmk?.copyOf() ?: run { onDone("The vault is locked"); return }
         val app = getApplication<Application>()
