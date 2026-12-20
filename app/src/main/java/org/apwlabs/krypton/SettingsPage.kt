@@ -122,8 +122,7 @@ fun SettingsPage(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                     s = s,
                     options = listOf(
                         30, 60, 120, 300
-                    ).map { it to if (it < 60) "$it seconds" else "${it / 60} min" }
-                )
+                    ).map { it to if (it < 60) "$it seconds" else "${it / 60} min" })
                 Entry(
                     title = "Remove saved security codes",
                     summary = "Erase codes already stored on your cards",
@@ -144,6 +143,21 @@ fun SettingsPage(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                     options = listOf(12, 16, 20, 24, 32, 48).map { it to "$it characters" })
                 Toggle(title = "Include symbols", Pref.GenSymbols, s)
                 Toggle(title = "Avoid look-alike characters", Pref.GenLookalike, s)
+            }
+            Header(text = "Scanner")
+            Group {
+                Toggle(
+                    title = "Capture automatically",
+                    pref = Pref.ScanAuto,
+                    s = s,
+                    summary = "Take the photo when the document is steady"
+                )
+                Choice(
+                    title = "Default look",
+                    pref = Pref.ScanFilter,
+                    s = s,
+                    options = listOf(0 to "Original", 1 to "Enhanced", 2 to "Black and white")
+                )
             }
             Header(text = "Appearance")
             Group {
