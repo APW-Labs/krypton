@@ -67,6 +67,7 @@ import org.apwlabs.krypton.data.Item
 import org.apwlabs.krypton.data.Kind
 import org.apwlabs.krypton.scan.ScanDialog
 import org.apwlabs.krypton.ui.theme.colors
+import java.io.ByteArrayInputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import kotlin.math.ceil
@@ -399,7 +400,17 @@ fun IdPage(vm: VaultViewModel, item: Item) {
         confirmButton = { TextButton({ vm.deleteItem(item.id) }) { Text("Delete") } },
         dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } })
 
-    scanSide?.let { ScanDialog(vm) { scanSide = null } }
+    scanSide?.let { side ->
+        ScanDialog(vm, onClose = { scanSide = null }) { jpeg ->
+            scanSide = null
+            vm.attachPhoto(
+                item.id, side, { ByteArrayInputStream(jpeg) }) { err ->
+                jpeg.fill(0)
+                photoNote = err
+                refresh++
+            }
+        }
+    }
 }
 
 @Composable
