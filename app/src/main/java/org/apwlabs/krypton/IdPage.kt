@@ -65,6 +65,7 @@ import org.apwlabs.krypton.data.IdSecret
 import org.apwlabs.krypton.data.IdTemplates
 import org.apwlabs.krypton.data.Item
 import org.apwlabs.krypton.data.Kind
+import org.apwlabs.krypton.scan.ScanDialog
 import org.apwlabs.krypton.ui.theme.colors
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -93,6 +94,7 @@ fun IdPage(vm: VaultViewModel, item: Item) {
     var refresh by remember { mutableIntStateOf(0) }
     var touched by remember { mutableIntStateOf(0) }
     var pickSide by remember { mutableStateOf<DocFiles.Side?>(null) }
+    var scanSide by remember { mutableStateOf<DocFiles.Side?>(null) }
     val maxSide = remember {
         context.resources.displayMetrics.let {
             max(
@@ -371,7 +373,10 @@ fun IdPage(vm: VaultViewModel, item: Item) {
                         onPick = {
                             pickSide = side; vm.expectLeave(); picker.launch(arrayOf("image/*"))
                         },
-                        onRemove = { vm.removePhoto(item.id, side); refresh++ })
+                        onRemove = { vm.removePhoto(item.id, side); refresh++ },
+                        onScan = {
+                            scanSide = side
+                        })
                 }
             }
             photoNote?.let { Text(it, Modifier.padding(horizontal = 8.dp), c.error) }
@@ -393,6 +398,8 @@ fun IdPage(vm: VaultViewModel, item: Item) {
         text = { Text("It will be permanently removed from this device.") },
         confirmButton = { TextButton({ vm.deleteItem(item.id) }) { Text("Delete") } },
         dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } })
+
+    scanSide?.let { ScanDialog(vm) { scanSide = null } }
 }
 
 @Composable
@@ -403,9 +410,12 @@ private fun PhotoRow(
     shape: RoundedCornerShape,
     onView: () -> Unit,
     onPick: () -> Unit,
-    onRemove: () -> Unit
+    onRemove: () -> Unit,
+    onScan: () -> Unit
 ) {
     var menu by remember { mutableStateOf(false) }
+    var addMenu by remember { mutableStateOf(false) }
+
     Block(shape) {
         Row(
             modifier = Modifier
@@ -431,16 +441,34 @@ private fun PhotoRow(
                             contentDescription = "More"
                         )
                     }
+                    DropdownMenuItem(text = { Text("Scan again") }, onClick = {
+                        menu = false
+                        onScan()
+                    })
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(
-                            text = { Text("Replace") },
-                            onClick = { menu = false; onPick() })
-                        DropdownMenuItem(
-                            text = { Text("Remove") },
-                            onClick = { menu = false; onRemove() })
+                        DropdownMenuItem(text = { Text("Replace") }, onClick = {
+                            menu = false
+                            onPick()
+                        })
+                        DropdownMenuItem(text = { Text("Remove") }, onClick = {
+                            menu = false
+                            onRemove()
+                        })
                     }
                 }
-            } else TextButton(onClick = onPick, enabled = !busy) { Text("Add") }
+            } else Box {
+                TextButton(onClick = { addMenu = true }, enabled = !busy) { Text("Add") }
+                DropdownMenu(expanded = addMenu, onDismissRequest = { addMenu = false }) {
+                    DropdownMenuItem(text = { Text("Scan") }, onClick = {
+                        addMenu = false
+                        onScan()
+                    })
+                    DropdownMenuItem(text = { Text("Choose image") }, onClick = {
+                        addMenu = false
+                        onPick()
+                    })
+                }
+            }
         }
     }
 }
