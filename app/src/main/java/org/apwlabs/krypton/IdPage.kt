@@ -96,6 +96,7 @@ fun IdPage(vm: VaultViewModel, item: Item) {
     var touched by remember { mutableIntStateOf(0) }
     var pickSide by remember { mutableStateOf<DocFiles.Side?>(null) }
     var scanSide by remember { mutableStateOf<DocFiles.Side?>(null) }
+    var offerBack by remember { mutableStateOf(false) }
     val maxSide = remember {
         context.resources.displayMetrics.let {
             max(
@@ -109,8 +110,17 @@ fun IdPage(vm: VaultViewModel, item: Item) {
         if (uri != null && side != null) {
             photoNote = null
             vm.attachPhoto(
-                item.id, side, { context.contentResolver.openInputStream(uri) }) { err ->
-                photoNote = err; refresh++
+                id = item.id,
+                side = side,
+                open = { context.contentResolver.openInputStream(uri) }) { err ->
+                photoNote = err
+                refresh++
+                if (err == null && side == DocFiles.Side.Front && !DocFiles.file(
+                        context,
+                        item.id,
+                        DocFiles.Side.Back
+                    ).exists()
+                ) offerBack = true
             }
         }
     }
@@ -399,6 +409,15 @@ fun IdPage(vm: VaultViewModel, item: Item) {
         text = { Text("It will be permanently removed from this device.") },
         confirmButton = { TextButton({ vm.deleteItem(item.id) }) { Text("Delete") } },
         dismissButton = { TextButton({ confirmDelete = false }) { Text("Cancel") } })
+    if (offerBack) AlertDialog(
+        onDismissRequest = { offerBack = false }, title = { Text("Front saved") },
+        text = { Text("Scan the back of this document now?") },
+        confirmButton = {
+            TextButton({
+                offerBack = false; scanSide = DocFiles.Side.Back
+            }) { Text("Scan back") }
+        },
+        dismissButton = { TextButton({ offerBack = false }) { Text("Not now") } })
 
     scanSide?.let { side ->
         ScanDialog(vm, onClose = { scanSide = null }) { jpeg ->
