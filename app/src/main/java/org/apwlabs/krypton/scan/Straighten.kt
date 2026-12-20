@@ -70,6 +70,20 @@ object Straighten {
             mats.forEach { it.release() }
         }
     }
+
+    fun preview(jpeg: ByteArray, turn: Int, maxSide: Int = 1600): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, bounds)
+        var sample = 1
+        while (max(bounds.outWidth, bounds.outHeight) / sample > maxSide) sample *= 2
+        val bmp = BitmapFactory.decodeByteArray(
+            jpeg, 0, jpeg.size, BitmapFactory.Options().apply { inSampleSize = sample })
+            ?: return null
+        if (turn == 0) return bmp
+        return Bitmap.createBitmap(
+            bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(turn.toFloat()) }, true
+        ).also { bmp.recycle() }
+    }
 }
 
 object Filters {

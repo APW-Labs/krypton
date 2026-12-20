@@ -77,6 +77,10 @@ class Quad(val tl: Pt, val tr: Pt, val br: Pt, val bl: Pt) {
         Pt(bl.x * sx, bl.y * sy)
     )
 
+    fun moved(index: Int, p: Pt) = when (index) {
+        0 -> Quad(p, tr, br, bl); 1 -> Quad(tl, p, br, bl); 2 -> Quad(tl, tr, p, bl); else -> Quad(tl, tr, br, p)
+    }
+
     companion object {
         fun ordered(points: List<Pt>): Quad? {
             if (points.size != 4) return null
