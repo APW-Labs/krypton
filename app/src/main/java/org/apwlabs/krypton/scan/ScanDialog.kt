@@ -23,8 +23,10 @@ import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -56,6 +58,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,6 +70,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -82,6 +86,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.apwlabs.krypton.Pref
 import org.apwlabs.krypton.R
@@ -106,6 +111,11 @@ fun ScanDialog(vm: VaultViewModel, onClose: () -> Unit, onScanned: (ByteArray) -
     var busy by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     var captured by remember { mutableStateOf<Bitmap?>(null) }
+    var shot by remember { mutableStateOf<Shot?>(null) }
+    var working by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val latestShot by rememberUpdatedState(shot)
+    DisposableEffect(Unit) { onDispose { latestShot?.jpeg?.fill(0) } }
     var shown by remember { mutableStateOf<Bitmap?>(null) }
     var filter by remember {
         mutableStateOf(
@@ -138,24 +148,22 @@ fun ScanDialog(vm: VaultViewModel, onClose: () -> Unit, onScanned: (ByteArray) -
         val quad = found?.quad ?: Quad(Pt(0.0, 0.0), Pt(1.0, 0.0), Pt(1.0, 1.0), Pt(0.0, 1.0))
         camera.takePicture(worker, object : ImageCapture.OnImageCapturedCallback() {
             override fun onCaptureSuccess(image: ImageProxy) {
-                var result: Bitmap? = null
+                var made: Shot? = null
                 try {
                     val buffer = image.planes[0].buffer
                     val jpeg = ByteArray(buffer.remaining()).also { buffer.get(it) }
-                    result = try {
-                        Straighten.run(jpeg, image.imageInfo.rotationDegrees, quad)
-                    } finally {
-                        jpeg.fill(0)
-                    }
+                    val turn = image.imageInfo.rotationDegrees
+                    val preview = Straighten.preview(jpeg, turn)
+                    if (preview != null) made = Shot(jpeg, turn, preview, quad) else jpeg.fill(0)
                 } catch (e: Throwable) {
-                    result = null
+                    made = null
                 } finally {
                     image.close()
                 }
                 main.execute {
                     busy = false
-                    if (result == null) problem = "That scan didn't work. Try again." else {
-                        captured = result; found = null
+                    if (made == null) problem = "That scan didn't work. Try again." else {
+                        shot = made; found = null
                     }
                 }
             }
@@ -193,17 +201,50 @@ fun ScanDialog(vm: VaultViewModel, onClose: () -> Unit, onScanned: (ByteArray) -
                     )
 
                     captured != null -> Review(
-                        bitmap = shown ?: captured!!,
-                        filter = filter,
-                        onFilter = { filter = it },
+                        shown ?: captured!!,
+                        filter,
+                        { filter = it },
                         onRetake = {
-                            captured = null; shown = null; found = null; detector.reset()
+                            latestShot?.jpeg?.fill(0); shot = null; captured = null; shown = null
+                            found = null
+                            detector.reset()
+                        },
+                        onAdjust = {
+                            captured = null
+                            shown = null
                         },
                         onSave = {
                             val out = ByteArrayOutputStream()
                             (shown ?: captured)?.compress(Bitmap.CompressFormat.JPEG, 90, out)
                             onScanned(out.toByteArray())
                         })
+
+                    shot != null -> Adjust(shot!!, working, problem, onRetake = {
+                        shot!!.jpeg.fill(0)
+                        shot = null
+                        problem = null
+                        found = null
+                        detector.reset()
+                    }, onNext = { q ->
+                        if (!q.isConvex()) problem =
+                            "The corners cross over. Drag them back onto the document."
+                        else scope.launch {
+                            problem = null
+                            working = true
+                            val bitmap = withContext(Dispatchers.Default) {
+                                runCatching {
+                                    val s = shot!!
+                                    Straighten.run(
+                                        s.jpeg, s.turn, q
+                                    )
+                                }.getOrNull()
+                            }
+                            working = false
+                            if (bitmap == null) problem =
+                                "That didn't work. Move the corners and try again." else captured =
+                                bitmap
+                        }
+                    })
 
                     granted && !cameraFailed -> {
                         CameraPreview(
@@ -294,7 +335,8 @@ private fun Review(
     filter: Filter,
     onFilter: (Filter) -> Unit,
     onRetake: () -> Unit,
-    onSave: () -> Unit
+    onSave: () -> Unit,
+    onAdjust: () -> Unit
 ) {
     Column(Modifier.fillMaxSize()) {
         Image(
@@ -435,5 +477,128 @@ private fun DetectionOverlay(overlay: Overlay?, modifier: Modifier) {
         drawPath(path, color.copy(alpha = 0.18f))
         drawPath(path, color, style = Stroke(3.dp.toPx(), join = StrokeJoin.Round))
         pts.forEach { drawCircle(color, 7.dp.toPx(), it) }
+    }
+}
+
+private class Shot(val jpeg: ByteArray, val turn: Int, val preview: Bitmap, val quad: Quad)
+
+@Composable
+private fun Adjust(
+    shot: Shot, working: Boolean, problem: String?, onRetake: () -> Unit, onNext: (Quad) -> Unit
+) {
+    var quad by remember(shot) { mutableStateOf(shot.quad) }
+    val current by rememberUpdatedState(quad)
+    val accent = MaterialTheme.colorScheme.primary
+    Column(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(16.dp)
+        ) {
+            val boxW = constraints.maxWidth.toFloat();
+            val boxH = constraints.maxHeight.toFloat()
+            val aspect = shot.preview.width.toFloat() / shot.preview.height
+            val w = if (boxW / boxH > aspect) boxH * aspect else boxW
+            val h = w / aspect
+            val area by rememberUpdatedState(floatArrayOf((boxW - w) / 2, (boxH - h) / 2, w, h))
+            Image(
+                bitmap = shot.preview.asImageBitmap(),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Fit
+            )
+            Canvas(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        var grabbed = -1
+                        detectDragGestures(onDragStart = { start ->
+                            val a = area
+                            val nearest = current.points.mapIndexed { i, p ->
+                                i to (Offset(
+                                    a[0] + p.x.toFloat() * a[2], a[1] + p.y.toFloat() * a[3]
+                                ) - start).getDistance()
+                            }.minBy { it.second }
+                            grabbed = if (nearest.second < 56.dp.toPx()) nearest.first else -1
+                        }, onDrag = { change, delta ->
+                            if (grabbed >= 0) {
+                                change.consume()
+                                val a = area;
+                                val p = current.points[grabbed]
+                                quad = current.moved(
+                                    grabbed, Pt(
+                                        (p.x + delta.x / a[2]).coerceIn(0.0, 1.0),
+                                        (p.y + delta.y / a[3]).coerceIn(0.0, 1.0)
+                                    )
+                                )
+                            }
+                        }, onDragEnd = { grabbed = -1 }, onDragCancel = { grabbed = -1 })
+                    }) {
+                val a = area
+                val pts = quad.points.map {
+                    Offset(
+                        a[0] + it.x.toFloat() * a[2], a[1] + it.y.toFloat() * a[3]
+                    )
+                }
+                val path = Path().apply {
+                    moveTo(pts[0].x, pts[0].y); pts.drop(1).forEach { lineTo(it.x, it.y) }; close()
+                }
+                drawPath(path = path, color = accent.copy(alpha = 0.18f))
+                drawPath(
+                    path = path,
+                    color = accent,
+                    style = Stroke(3.dp.toPx(), join = StrokeJoin.Round)
+                )
+                pts.forEach {
+                    drawCircle(color = Color.White, radius = 14.dp.toPx(), center = it)
+                    drawCircle(
+                        color = accent, radius = 10.dp.toPx(), center = it
+                    )
+                }
+            }
+        }
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(24.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Text(
+                    text = problem ?: "Drag the corners onto the edges of the document",
+                    textAlign = TextAlign.Center,
+                    color = if (problem != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = onRetake,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp),
+                        enabled = !working
+                    ) { Text("Retake") }
+                    Button(
+                        onClick = { onNext(quad) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(56.dp),
+                        enabled = !working
+                    ) {
+                        if (working) CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp), strokeWidth = 2.dp
+                        ) else Text("Next")
+                    }
+                }
+            }
+        }
     }
 }
