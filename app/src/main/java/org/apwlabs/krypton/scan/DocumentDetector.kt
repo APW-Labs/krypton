@@ -23,8 +23,18 @@ class DocumentDetector(private val onResult: (Overlay?) -> Unit) : ImageAnalysis
     private val tracker = QuadTracker()
     private var bytes = ByteArray(0)
 
+    @Volatile
+    private var resetRequested = false
+    fun reset() {
+        resetRequested = true
+    }
+
     override fun analyze(image: ImageProxy) {
         try {
+            if (resetRequested) {
+                resetRequested = false
+                tracker.reset()
+            }
             val w = image.width;
             val h = image.height
             val turn = image.imageInfo.rotationDegrees
