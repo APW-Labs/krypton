@@ -3,6 +3,7 @@ package org.apwlabs.krypton.data
 import android.content.ContentValues
 import android.content.Context
 import net.zetetic.database.sqlcipher.SQLiteDatabase
+import org.apwlabs.krypton.crypto.AuditChain
 import java.io.File
 import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
@@ -22,13 +23,15 @@ data class Item(
 
 class VaultIndex(context: Context, vmk: ByteArray) : AutoCloseable {
     private val key = rawKey(vmk)
-    private val db: SQLiteDatabase
+    internal val db: SQLiteDatabase
+    val audit: AuditLog
 
     init {
         System.loadLibrary("sqlcipher")
         db = SQLiteDatabase.openOrCreateDatabase(
             File(context.noBackupFilesDir, "index.db"), key, null, null, null
         )
+        audit = AuditLog(db, AuditChain.logKey(vmk), context)
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY, kind INTEGER NOT NULL, " + "title TEXT NOT NULL, tags TEXT NOT NULL DEFAULT '', updated INTEGER NOT NULL)"
         )
@@ -122,6 +125,7 @@ class VaultIndex(context: Context, vmk: ByteArray) : AutoCloseable {
         }
 
     override fun close() {
+        audit.close()
         db.close()
         key.fill(0)
     }
