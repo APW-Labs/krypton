@@ -6,7 +6,6 @@ import android.content.ClipboardManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import androidx.exifinterface.media.ExifInterface
 import android.net.Uri
 import android.os.Build
 import android.os.PersistableBundle
@@ -16,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
+import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -39,6 +39,7 @@ import org.apwlabs.krypton.data.Item
 import org.apwlabs.krypton.data.Kind
 import org.apwlabs.krypton.data.LinkSecret
 import org.apwlabs.krypton.data.VaultIndex
+import java.io.ByteArrayInputStream
 import java.io.FileInputStream
 import java.io.IOException
 import java.io.InputStream
@@ -468,27 +469,61 @@ class VaultViewModel(
     }
 
     fun importDocument(
-        uri: Uri, title: String, tags: String, notes: String, onDone: (String?) -> Unit
+        uri: Uri,
+        title: String,
+        tags: String,
+        notes: String,
+        onDone: (String?) -> Unit
+    ) {
+        val (name, size) = documentInfo(uri)
+        if (size > DocFiles.MAX) {
+            onDone("Files over 100 MB aren't supported"); return
+        }
+        val app = getApplication<Application>()
+        importStream(
+            name, app.contentResolver.getType(uri) ?: "application/octet-stream",
+            { app.contentResolver.openInputStream(uri) }, title, tags, notes, onDone
+        )
+    }
+
+    fun importScan(
+        jpeg: ByteArray,
+        title: String,
+        tags: String,
+        notes: String,
+        onDone: (String?) -> Unit
+    ) =
+        importStream(
+            "Scan.jpg",
+            "image/jpeg",
+            { ByteArrayInputStream(jpeg) },
+            title,
+            tags,
+            notes,
+            onDone
+        )
+
+    private fun importStream(
+        name: String, mime: String, open: () -> InputStream?,
+        title: String, tags: String, notes: String, onDone: (String?) -> Unit
     ) {
         val key = vmk?.copyOf() ?: run { onDone("The vault is locked"); return }
         val app = getApplication<Application>()
-        val (name, size) = documentInfo(uri)
-        if (size > DocFiles.MAX) {
-            key.fill(0); onDone("Files over 100 MB aren't supported"); return
-        }
         importing = true
         viewModelScope.launch {
             val error = withContext(Dispatchers.IO) {
                 try {
-                    val mime = app.contentResolver.getType(uri) ?: "application/octet-stream"
                     val idx = index ?: return@withContext "The vault is locked"
                     idx.addWithSecret(Kind.Document, title, tags) { id ->
                         try {
-                            val input =
-                                app.contentResolver.openInputStream(uri) ?: throw IOException(
-                                    "Can't read that file"
+                            val bytes = (open() ?: throw IOException("Can't read that file")).use {
+                                DocFiles.write(
+                                    app,
+                                    key,
+                                    id,
+                                    it
                                 )
-                            val bytes = input.use { DocFiles.write(app, key, id, it) }
+                            }
                             val packed = DocSecret(name, mime, bytes, notes).pack()
                             try {
                                 ItemCrypto.encrypt(key, Kind.Document.ordinal, id, packed)
@@ -604,7 +639,12 @@ class VaultViewModel(
         }
     }
 
-    fun attachPhoto(id: Long, side: DocFiles.Side, open: () -> InputStream?, onDone: (String?) -> Unit) {
+    fun attachPhoto(
+        id: Long,
+        side: DocFiles.Side,
+        open: () -> InputStream?,
+        onDone: (String?) -> Unit
+    ) {
         val key = vmk?.copyOf() ?: run { onDone("The vault is locked"); return }
         val app = getApplication<Application>()
         importing = true
@@ -625,7 +665,9 @@ class VaultViewModel(
         }
     }
 
-    fun removePhoto(id: Long, side: DocFiles.Side) { DocFiles.file(getApplication(), id, side).delete() }
+    fun removePhoto(id: Long, side: DocFiles.Side) {
+        DocFiles.file(getApplication(), id, side).delete()
+    }
 
     override fun onCleared() = lock()
 }
