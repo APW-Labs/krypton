@@ -76,18 +76,21 @@ class VaultIndex(context: Context, vmk: ByteArray) : AutoCloseable {
         })
     }
 
-    fun addWithSecret(kind: Kind, title: String, tags: String, seal: (Long) -> ByteArray) {
+    fun addWithSecret(kind: Kind, title: String, tags: String, seal: (Long) -> ByteArray): Long {
+        var id = 0L
         db.beginTransaction()
         try {
-            val id = add(kind, title, tags)
-            db.insertOrThrow(
-                "secrets",
-                null,
-                ContentValues().apply { put("item_id", id); put("blob", seal(id)) })
+            id = add(kind, title, tags)
+            db.insertOrThrow("secrets", null, ContentValues().apply {
+                put("item_id", id)
+                put("blob", seal(id))
+            })
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
         }
+        runCatching { audit.append(AuditEvent.ItemAdded, kind.ordinal, id) }
+        return id
     }
 
     fun idsOf(kind: Kind): List<Long> =
@@ -147,6 +150,9 @@ class VaultIndex(context: Context, vmk: ByteArray) : AutoCloseable {
     }
 
     fun delete(id: Long) {
+        val kind = db.rawQuery("SELECT kind FROM items WHERE id = ?", arrayOf(id.toString())).use {
+            if (it.moveToFirst()) it.getInt(0) else -1
+        }
         db.beginTransaction()
         try {
             db.delete("secrets", "item_id = ?", arrayOf(id.toString()))
@@ -155,6 +161,7 @@ class VaultIndex(context: Context, vmk: ByteArray) : AutoCloseable {
         } finally {
             db.endTransaction()
         }
+        if (kind >= 0) runCatching { audit.append(AuditEvent.ItemDeleted, kind, id) }
     }
 
     fun secretIds(): Set<Long> =
