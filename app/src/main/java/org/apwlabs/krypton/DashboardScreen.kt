@@ -93,7 +93,7 @@ import java.util.Date
 import java.util.Locale
 import org.apwlabs.krypton.crypto.IdRules.Type as IdType
 
-private val Kind.icon
+internal val Kind.icon
     get() = when (this) {
         Kind.Link -> R.drawable.ic_link
         Kind.Password -> R.drawable.ic_key
