@@ -56,10 +56,6 @@ enum class Screen {
     Unlocked, Locked, Setup
 }
 
-fun interface AuditHook {
-    fun record(event: String): Unit
-}
-
 sealed interface Page {
     data object Home : Page
     data object Settings : Page
@@ -81,28 +77,43 @@ class VaultViewModel(
     private var clipJob: Job? = null
 
     var foreground = true
-    var audit = AuditHook {}
     var screen by mutableStateOf(if (keys.exists()) Screen.Locked else Screen.Setup); private set
     var busy by mutableStateOf(false); private set
     var message by mutableStateOf<String?>(null)
-    var biometricOn by mutableStateOf(android.os.Build.VERSION.SDK_INT >= 30 && keys.biometricEnabled()); private set
+    var biometricOn by mutableStateOf(Build.VERSION.SDK_INT >= 30 && keys.biometricEnabled()); private set
     val settings = AppSettings(app)
     var page by mutableStateOf<Page>(Page.Home)
-    val biometricSupported = android.os.Build.VERSION.SDK_INT >= 30
+    val biometricSupported = Build.VERSION.SDK_INT >= 30
 
     var index by mutableStateOf<VaultIndex?>(null); private set
     private var idle: Job? = null
 
-    var authAction by mutableStateOf<(() -> Unit)?>(null); private set
+    var authAction by mutableStateOf<(() -> Unit)?>(null)
+        private set
     var authFallback by mutableStateOf(false)
-    var authError by mutableStateOf<String?>(null); private set
-    var verifying by mutableStateOf(false); private set
-    var importing by mutableStateOf(false); private set
+    var authError by mutableStateOf<String?>(null)
+        private set
+    var verifying by mutableStateOf(false)
+        private set
+    var importing by mutableStateOf(false)
+        private set
     private var leaveExpected = false
 
     private var authedAt = 0L
     private var authFails = 0
     private val journal = LockedJournal(app)
+
+    private var lastLogged = ""
+    private var lastLoggedAt = 0L
+
+    fun log(event: AuditEvent, kind: Kind? = null, itemId: Long = 0) {
+        val sig = "${event.code}:${kind?.ordinal}:$itemId"
+        val now = SystemClock.elapsedRealtime()
+        if (sig == lastLogged && now - lastLoggedAt < 10_000) return
+        lastLogged = sig
+        lastLoggedAt = now
+        runCatching { index?.audit?.append(event, kind?.ordinal ?: -1, itemId) }
+    }
 
     private fun recentlyAuthed(): Boolean {
         val window = settings[Pref.ReauthSeconds]
@@ -121,7 +132,8 @@ class VaultViewModel(
     }
 
     fun cancelAuth() {
-        authAction = null; authFallback = false
+        authAction = null
+        authFallback = false
         authError = null
     }
 
@@ -174,9 +186,12 @@ class VaultViewModel(
                 pw.fill(0)
             }
             verifying = false
-            if (ok) authSucceeded()
-            else if (++authFails >= 5) lock()
-            else authError = "Wrong master password"
+            if (ok) {
+                authSucceeded()
+            } else {
+                log(AuditEvent.ConfirmFailed)
+                if (++authFails >= 5) lock() else authError = "Wrong master password"
+            }
         }
     }
 
@@ -267,10 +282,10 @@ class VaultViewModel(
         screen = Screen.Unlocked
         authedAt = SystemClock.elapsedRealtime()
         touch()
-        touch()
     }
 
     fun lock(): Unit {
+        if (index != null) log(AuditEvent.Locked)
         idle?.cancel()
         index?.close()
         index = null
@@ -302,6 +317,7 @@ class VaultViewModel(
             if (enroll) {
                 keys.finishEnroll(cipher, vmk ?: return)
                 biometricOn = true
+                log(AuditEvent.BiometricOn)
             } else open(keys.finishUnlock(cipher))
         } catch (e: Exception) {
             message = "Biometric check failed. Use your master password."
@@ -309,8 +325,9 @@ class VaultViewModel(
     }
 
     fun turnOffBiometrics() {
-        keys.disableBiometric();
-        biometricOn = false;
+        keys.disableBiometric()
+        biometricOn = false
+        log(AuditEvent.BiometricOff)
     }
 
     fun savePassword(title: String, tags: String, entry: Credentials) {
@@ -326,7 +343,8 @@ class VaultViewModel(
         }
     }
 
-    fun copySecret(text: String, seconds: Int) {
+    fun copySecret(text: String, seconds: Int, kind: Kind? = null, itemId: Long = 0) {
+        log(AuditEvent.ItemCopied, kind, itemId)
         val cm = getApplication<Application>().getSystemService(ClipboardManager::class.java)
         val clip = ClipData.newPlainText("krypton", text)
         clip.description.extras =
@@ -336,9 +354,8 @@ class VaultViewModel(
         clipJob = viewModelScope.launch {
             delay((seconds * 1000L).milliseconds)
             if (cm.primaryClipDescription?.label == "krypton") {
-                if (Build.VERSION.SDK_INT >= 28) cm.clearPrimaryClip() else cm.setPrimaryClip(
-                    ClipData.newPlainText("", "")
-                )
+                if (Build.VERSION.SDK_INT >= 28) cm.clearPrimaryClip()
+                else cm.setPrimaryClip(ClipData.newPlainText("", ""))
             }
         }
     }
@@ -347,6 +364,7 @@ class VaultViewModel(
         val key = vmk ?: return null
         val blob = index?.secret(id) ?: return null
         val plain = ItemCrypto.decrypt(key, Kind.Password.ordinal, id, blob)
+        log(AuditEvent.ItemViewed, Kind.Password, id)
         return try {
             Credentials.unpack(plain)
         } finally {
@@ -384,6 +402,7 @@ class VaultViewModel(
         val key = vmk ?: return null
         val blob = index?.secret(id) ?: return null
         val plain = ItemCrypto.decrypt(key, Kind.Link.ordinal, id, blob)
+        log(AuditEvent.ItemViewed, Kind.Link, id)
         return try {
             LinkSecret.unpack(plain)
         } finally {
@@ -432,6 +451,7 @@ class VaultViewModel(
         val key = vmk ?: return null
         val blob = index?.secret(id) ?: return null
         val plain = ItemCrypto.decrypt(key, Kind.Card.ordinal, id, blob)
+        log(AuditEvent.ItemViewed, Kind.Card, id)
         return try {
             CardSecret.unpack(plain)
         } finally {
@@ -450,7 +470,8 @@ class VaultViewModel(
             try {
                 ItemCrypto.encrypt(key, Kind.Card.ordinal, id, packed)
             } finally {
-                packed.fill(0); old.wipe()
+                packed.fill(0)
+                old.wipe()
             }
         } ?: 0
     }
@@ -484,7 +505,8 @@ class VaultViewModel(
     ) {
         val (name, size) = documentInfo(uri)
         if (size > DocFiles.MAX) {
-            onDone("Files over 100 MB aren't supported"); return
+            onDone("Files over 100 MB aren't supported")
+            return
         }
         val app = getApplication<Application>()
         importStream(
@@ -523,9 +545,7 @@ class VaultViewModel(
                     idx.addWithSecret(Kind.Document, title, tags) { id ->
                         try {
                             val bytes = (open() ?: throw IOException("Can't read that file")).use {
-                                DocFiles.write(
-                                    app, key, id, it
-                                )
+                                DocFiles.write(app, key, id, it)
                             }
                             val packed = DocSecret(name, mime, bytes, notes).pack()
                             try {
@@ -554,6 +574,7 @@ class VaultViewModel(
         val key = vmk ?: return null
         val blob = index?.secret(id) ?: return null
         val plain = ItemCrypto.decrypt(key, Kind.Document.ordinal, id, blob)
+        log(AuditEvent.ItemViewed, Kind.Document, id)
         return try {
             DocSecret.unpack(plain)
         } finally {
@@ -570,7 +591,8 @@ class VaultViewModel(
             DocFiles.bindId(id, side),
             FileInputStream(file).buffered()
         )
-        return withContext(Dispatchers.IO) {
+
+        val bitmap = withContext(Dispatchers.IO) {
             try {
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 open().use { BitmapFactory.decodeStream(it, null, bounds) }
@@ -582,9 +604,7 @@ class VaultViewModel(
                         it, null, BitmapFactory.Options().apply { inSampleSize = sample })
                 } ?: return@withContext null
                 val degrees = when (open().use {
-                    ExifInterface(it).getAttributeInt(
-                        ExifInterface.TAG_ORIENTATION, 1
-                    )
+                    ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1)
                 }) {
                     6 -> 90f; 3 -> 180f; 8 -> 270f; else -> 0f
                 }
@@ -604,6 +624,8 @@ class VaultViewModel(
                 key.fill(0)
             }
         }
+        if (bitmap != null) log(AuditEvent.PhotoViewed, DocFiles.kindOf(side), id)
+        return bitmap
     }
 
     fun saveId(
@@ -614,7 +636,8 @@ class VaultViewModel(
         if (clean["name"].isNullOrEmpty()) return "Enter the name on the document"
         val number = clean["number"] ?: return "Enter the document number"
         if (IdRules.blocking(type) && !IdRules.valid(
-                type, number
+                type,
+                number
             )
         ) return "That ${type.label.lowercase()} number doesn't look right"
         clean["number"] = IdRules.normalize(number)
@@ -635,6 +658,7 @@ class VaultViewModel(
         val key = vmk ?: return null
         val blob = index?.secret(id) ?: return null
         val plain = ItemCrypto.decrypt(key, Kind.Identity.ordinal, id, blob)
+        log(AuditEvent.ItemViewed, Kind.Identity, id)
         return try {
             IdSecret.unpack(plain)
         } finally {
