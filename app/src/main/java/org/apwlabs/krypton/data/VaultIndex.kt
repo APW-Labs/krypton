@@ -168,4 +168,8 @@ class VaultIndex(context: Context, vmk: ByteArray) : AutoCloseable {
         db.rawQuery("SELECT item_id FROM secrets", arrayOf<String>()).use { c ->
             buildSet { while (c.moveToNext()) add(c.getLong(0)) }
         }
+
+    fun titleOf(id: Long): String? =
+        db.rawQuery("SELECT title FROM items WHERE id = ?", arrayOf(id.toString()))
+            .use { if (it.moveToFirst()) it.getString(0) else null }
 }

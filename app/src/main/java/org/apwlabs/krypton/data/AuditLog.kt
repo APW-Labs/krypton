@@ -22,6 +22,31 @@ class AuditLog(
         db.execSQL("CREATE TABLE IF NOT EXISTS audit_base(id INTEGER PRIMARY KEY, seq INTEGER NOT NULL, mac BLOB NOT NULL)")
     }
 
+    class Row(
+        val seq: Long, val time: Long, val event: AuditEvent?, val kind: Int, val itemId: Long
+    )
+
+    @Synchronized
+    fun recent(group: AuditGroup?, limit: Int = 300): List<Row> {
+        val codes = AuditEvent.entries.filter { group == null || it.group == group }.map { it.code }
+        val marks = codes.joinToString(",") { "?" }
+        return db.rawQuery(
+            "SELECT seq, time, event, kind, item_id FROM audit WHERE event IN ($marks) ORDER BY seq DESC LIMIT ?",
+            (codes.map { it.toString() } + limit.toString()).toTypedArray()).use { c ->
+            buildList {
+                while (c.moveToNext()) add(
+                    Row(
+                        c.getLong(0),
+                        c.getLong(1),
+                        AuditEvent.fromCode(c.getInt(2)),
+                        c.getInt(3),
+                        c.getLong(4)
+                    )
+                )
+            }
+        }
+    }
+
     private fun base(): Pair<Long, ByteArray> =
         db.rawQuery("SELECT seq, mac FROM audit_base WHERE id = 1", arrayOf<String>()).use { c ->
             if (c.moveToFirst()) c.getLong(0) to c.getBlob(1) else 0L to AuditChain.genesis()
@@ -112,8 +137,7 @@ class AuditLog(
             val upTo = (firstKept ?: (tailSeq + 1)) - 1
             if (upTo > base().first) {
                 val mac = if (upTo == tailSeq) tailMac else db.rawQuery(
-                    "SELECT mac FROM audit WHERE seq = ?",
-                    arrayOf(upTo.toString())
+                    "SELECT mac FROM audit WHERE seq = ?", arrayOf(upTo.toString())
                 ).use { c -> c.moveToFirst(); c.getBlob(0) }
                 removed = db.delete("audit", "seq <= ?", arrayOf(upTo.toString()))
                 db.execSQL(
