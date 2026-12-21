@@ -60,6 +60,7 @@ sealed interface Page {
     data object Home : Page
     data object Settings : Page
     data object About : Page
+    data object Activity : Page
 
     data class Link(val item: Item) : Page
     data class Password(val item: Item) : Page
@@ -269,17 +270,24 @@ class VaultViewModel(
 
         val opened = VaultIndex(getApplication<Application>(), key)
         runCatching {
-            opened.audit.appendAll(journal.read())   // what happened while locked
+            opened.audit.appendAll(journal.read())
             journal.clear()
             opened.audit.append(AuditEvent.Unlocked)
-            // Temporary check. Step 4 replaces it, so remove it then.
-            Log.d("Audit", "entries=${opened.audit.count()} verdict=${opened.audit.verify()}")
+            val days = settings[Pref.AuditDays]
+            if (days > 0) opened.audit.prune(System.currentTimeMillis() - days * 86_400_000L)
         }
         index = opened
         vmk = key
         screen = Screen.Unlocked
         authedAt = SystemClock.elapsedRealtime()
         touch()
+    }
+
+    fun clearActivity(): Int {
+        val audit = index?.audit ?: return 0
+        val removed = audit.clearAll()
+        runCatching { audit.append(AuditEvent.LogCleared) }
+        return removed
     }
 
     fun lock(): Unit {
@@ -421,7 +429,9 @@ class VaultViewModel(
         if (!CardRules.valid(digits)) return "That card number doesn't look right"
         val exp = CardRules.parseExpiry(expiry) ?: return "Enter the expiry as MM/YY"
         val code = if (settings.flag(Pref.StoreCVV)) cvv.trim() else ""
-        if (code.isNotEmpty() && !(code.all { it.isDigit() } && code.length == CardRules.brand(digits).cvvLength))
+        if (code.isNotEmpty() && !(code.all { it.isDigit() } && code.length == CardRules.brand(
+                digits
+            ).cvvLength))
             return "The security code should be ${CardRules.brand(digits).cvvLength} digits"
 
         val secret = CardSecret(
@@ -462,7 +472,8 @@ class VaultViewModel(
             val plain = ItemCrypto.decrypt(key, Kind.Card.ordinal, id, blob)
             val old = CardSecret.unpack(plain)
             plain.fill(0)
-            val packed = CardSecret(old.holder, old.number, old.expiry, ByteArray(0), old.notes).pack()
+            val packed =
+                CardSecret(old.holder, old.number, old.expiry, ByteArray(0), old.notes).pack()
             try {
                 ItemCrypto.encrypt(key, Kind.Card.ordinal, id, packed)
             } finally {
@@ -496,7 +507,13 @@ class VaultViewModel(
         return "Document" to -1L
     }
 
-    fun importDocument(uri: Uri, title: String, tags: String, notes: String, onDone: (String?) -> Unit) {
+    fun importDocument(
+        uri: Uri,
+        title: String,
+        tags: String,
+        notes: String,
+        onDone: (String?) -> Unit
+    ) {
         val (name, size) = documentInfo(uri)
         if (size > DocFiles.MAX) {
             onDone("Files over 100 MB aren't supported")
@@ -512,8 +529,22 @@ class VaultViewModel(
     }
 
     /** A finished scan. The caller wipes the bytes afterwards. */
-    fun importScan(jpeg: ByteArray, title: String, tags: String, notes: String, onDone: (String?) -> Unit) =
-        importStream("Scan.jpg", "image/jpeg", { ByteArrayInputStream(jpeg) }, title, tags, notes, onDone)
+    fun importScan(
+        jpeg: ByteArray,
+        title: String,
+        tags: String,
+        notes: String,
+        onDone: (String?) -> Unit
+    ) =
+        importStream(
+            "Scan.jpg",
+            "image/jpeg",
+            { ByteArrayInputStream(jpeg) },
+            title,
+            tags,
+            notes,
+            onDone
+        )
 
     private fun importStream(
         name: String,
@@ -589,7 +620,10 @@ class VaultViewModel(
                 var sample = 1
                 while (max(bounds.outWidth, bounds.outHeight) / sample > maxSide) sample *= 2
                 val decoded = open().use {
-                    BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample })
+                    BitmapFactory.decodeStream(
+                        it,
+                        null,
+                        BitmapFactory.Options().apply { inSampleSize = sample })
                 } ?: return@withContext null
                 val degrees = when (open().use {
                     ExifInterface(it).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1)
@@ -611,8 +645,14 @@ class VaultViewModel(
         return bitmap
     }
 
-    fun saveId(title: String, tags: String, type: IdRules.Type, values: Map<String, String>): String? {
-        val clean = values.mapValues { it.value.trim() }.filterValues { it.isNotEmpty() }.toMutableMap()
+    fun saveId(
+        title: String,
+        tags: String,
+        type: IdRules.Type,
+        values: Map<String, String>
+    ): String? {
+        val clean =
+            values.mapValues { it.value.trim() }.filterValues { it.isNotEmpty() }.toMutableMap()
         if (clean["name"].isNullOrEmpty()) return "Enter the name on the document"
         val number = clean["number"] ?: return "Enter the document number"
         if (IdRules.blocking(type) && !IdRules.valid(type, number))
@@ -643,7 +683,12 @@ class VaultViewModel(
         }
     }
 
-    fun attachPhoto(id: Long, side: DocFiles.Side, open: () -> InputStream?, onDone: (String?) -> Unit) {
+    fun attachPhoto(
+        id: Long,
+        side: DocFiles.Side,
+        open: () -> InputStream?,
+        onDone: (String?) -> Unit
+    ) {
         val key = vmk?.copyOf() ?: run { onDone("The vault is locked"); return }
         val app = getApplication<Application>()
         importing = true

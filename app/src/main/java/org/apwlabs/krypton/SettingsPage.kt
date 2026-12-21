@@ -133,6 +133,20 @@ fun SettingsPage(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                     s = s,
                     options = listOf(10, 30, 60, 120).map { it to "$it seconds" })
                 Entry(title = "Screen capture", summary = "Always blocked")
+                Choice(
+                    title = "Keep activity for",
+                    pref = Pref.AuditDays,
+                    s = s,
+                    options = listOf(
+                        30 to "30 days",
+                        90 to "90 days",
+                        365 to "1 year",
+                        0 to "Forever"
+                    )
+                )
+                Entry(
+                    title = "Activity log", summary = "See what was viewed, copied or changed",
+                    onClick = { vm.requireAuth(always = true) { vm.page = Page.Activity } })
             }
             Header(text = "Password generator")
             Group {
