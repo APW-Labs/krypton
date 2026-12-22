@@ -5,5 +5,6 @@ final class Argon2 {
         System.loadLibrary("vaultnative");
     }
 
+    static void load() { }
     static native byte[] derive(byte[] password, byte[] salt, int ops, int memBytes);
 }
