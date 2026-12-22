@@ -18,8 +18,7 @@ else()
     )
     FetchContent_MakeAvailable(sodium)
 endif()
-
-add_library(vaultnative SHARED argon2_jni.cpp)
+add_library(vaultnative SHARED argon2_jni.cpp securekey.cpp)
 target_link_libraries(vaultnative sodium)
 
 
