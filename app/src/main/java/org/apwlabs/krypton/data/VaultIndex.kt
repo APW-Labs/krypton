@@ -3,10 +3,8 @@ package org.apwlabs.krypton.data
 import android.content.ContentValues
 import android.content.Context
 import net.zetetic.database.sqlcipher.SQLiteDatabase
-import org.apwlabs.krypton.crypto.AuditChain
+import org.apwlabs.krypton.crypto.SecureKey
 import java.io.File
-import javax.crypto.Mac
-import javax.crypto.spec.SecretKeySpec
 
 enum class Kind(val label: String) {
     Link("Links"), Password("Passwords"), Card("Cards"), Document("Documents"), Identity("IDs")
@@ -21,8 +19,8 @@ data class Item(
     val updated: Long = 0L
 )
 
-class VaultIndex(context: Context, vmk: ByteArray) : AutoCloseable {
-    private val key = rawKey(vmk)
+class VaultIndex(context: Context, master: SecureKey) : AutoCloseable {
+    private val key = rawKey(master)
     internal val db: SQLiteDatabase
     val audit: AuditLog
 
@@ -31,7 +29,7 @@ class VaultIndex(context: Context, vmk: ByteArray) : AutoCloseable {
         db = SQLiteDatabase.openOrCreateDatabase(
             File(context.noBackupFilesDir, "index.db"), key, null, null, null
         )
-        audit = AuditLog(db, AuditChain.logKey(vmk), context)
+        audit = AuditLog(db, master.derive("krypton/audit/v1"), context)
         db.execSQL(
             "CREATE TABLE IF NOT EXISTS items(id INTEGER PRIMARY KEY, kind INTEGER NOT NULL, " + "title TEXT NOT NULL, tags TEXT NOT NULL DEFAULT '', updated INTEGER NOT NULL)"
         )
@@ -133,11 +131,8 @@ class VaultIndex(context: Context, vmk: ByteArray) : AutoCloseable {
         key.fill(0)
     }
 
-    private fun rawKey(vmk: ByteArray): ByteArray {
-        val mac = Mac.getInstance("HmacSHA256").apply {
-            init(SecretKeySpec(vmk, "HmacSHA256"))
-        }
-        val k = mac.doFinal("krypton/index/v1".toByteArray())
+    private fun rawKey(master: SecureKey): ByteArray {
+        val k = master.derive("krypton/index/v1")
         val hex = "0123456789abcdef"
         val out = ByteArray(67)
         out[0] = 'x'.code.toByte(); out[1] = '\''.code.toByte(); out[66] = '\''.code.toByte()
