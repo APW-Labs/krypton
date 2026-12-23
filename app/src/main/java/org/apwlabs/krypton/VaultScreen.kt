@@ -62,7 +62,7 @@ fun VaultScreen(vm: VaultViewModel, biometric: (Boolean) -> Unit, reauth: () -> 
             (fadeIn() + slideInHorizontally { it / 6 }) togetherWith fadeOut()
         }) { screen ->
             when (screen) {
-                Screen.Setup -> Setup(vm)
+                Screen.Setup -> SetupFlow(vm)
                 Screen.Locked -> Unlock(vm, biometric)
                 Screen.Unlocked -> Pages(vm, biometric, reauth)
             }
