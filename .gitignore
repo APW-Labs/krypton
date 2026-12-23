@@ -13,3 +13,6 @@
 .externalNativeBuild
 .cxx
 local.properties
+# Heap dumps contain every secret that was in memory
+*.hprof
+*.hprof.*
