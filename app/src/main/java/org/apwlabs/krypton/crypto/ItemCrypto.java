@@ -4,6 +4,7 @@ import java.nio.ByteBuffer;
 import java.security.GeneralSecurityException;
 import java.security.SecureRandom;
 import java.util.Arrays;
+
 import javax.crypto.Cipher;
 import javax.crypto.Mac;
 import javax.crypto.spec.GCMParameterSpec;
@@ -14,10 +15,15 @@ public final class ItemCrypto {
     private static final int IV = 12, TAG = 16, WRAPPED = IV + 32 + TAG, HEADER = 1 + WRAPPED;
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    public static byte[] encrypt(byte[] vmk, int kind, long itemId, byte[] plain) throws GeneralSecurityException {
+    public static byte[] kindKey(byte[] vmk, int kind) throws GeneralSecurityException {
+        Mac mac = Mac.getInstance("HmacSHA256");
+        mac.init(new SecretKeySpec(vmk, "HmacSHA256"));
+        return mac.doFinal(("krypton/kind/" + kind).getBytes());
+    }
+
+    public static byte[] encrypt(byte[] kindKey, int kind, long itemId, byte[] plain) throws GeneralSecurityException {
         byte[] dataKey = new byte[32];
         RANDOM.nextBytes(dataKey);
-        byte[] kindKey = kindKey(vmk, kind);
         try {
             byte[] aad = aad(kind, itemId);
             byte[] wrapped = seal(kindKey, dataKey, aad);
@@ -25,28 +31,20 @@ public final class ItemCrypto {
             return ByteBuffer.allocate(1 + wrapped.length + body.length).put(VERSION).put(wrapped).put(body).array();
         } finally {
             Arrays.fill(dataKey, (byte) 0);
-            Arrays.fill(kindKey, (byte) 0);
         }
     }
 
-    public static byte[] decrypt(byte[] vmk, int kind, long itemId, byte[] blob) throws GeneralSecurityException {
-        if (blob.length < HEADER + IV + TAG || blob[0] != VERSION) throw new GeneralSecurityException("Unknown format");
+    public static byte[] decrypt(byte[] kindKey, int kind, long itemId, byte[] blob) throws GeneralSecurityException {
+        if (blob.length < HEADER + IV + TAG || blob[0] != VERSION)
+            throw new GeneralSecurityException("Unknown format");
         byte[] aad = aad(kind, itemId);
-        byte[] kindKey = kindKey(vmk, kind);
         byte[] dataKey = null;
         try {
             dataKey = open(kindKey, blob, 1, WRAPPED, aad);
             return open(dataKey, blob, HEADER, blob.length - HEADER, aad);
         } finally {
-            Arrays.fill(kindKey, (byte) 0);
             if (dataKey != null) Arrays.fill(dataKey, (byte) 0);
         }
-    }
-
-    private static byte[] kindKey(byte[] vmk, int kind) throws GeneralSecurityException {
-        Mac mac = Mac.getInstance("HmacSHA256");
-        mac.init(new SecretKeySpec(vmk, "HmacSHA256"));
-        return mac.doFinal(("krypton/kind/" + kind).getBytes());
     }
 
     private static byte[] aad(int kind, long itemId) {

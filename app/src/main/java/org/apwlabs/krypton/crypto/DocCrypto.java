@@ -20,12 +20,12 @@ public final class DocCrypto {
     private static final byte VERSION = 1;
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    public static void encrypt(byte[] vmk, int kind, long itemId, InputStream in, OutputStream out) throws IOException, GeneralSecurityException {
+    public static void encrypt(byte[] kindKey, int kind, long itemId, InputStream in, OutputStream out) throws IOException, GeneralSecurityException {
         byte[] fileKey = new byte[32], prefix = new byte[7], plain = new byte[CHUNK];
         RANDOM.nextBytes(fileKey);
         RANDOM.nextBytes(prefix);
         try {
-            byte[] blob = ItemCrypto.encrypt(vmk, kind, itemId, fileKey);
+            byte[] blob = ItemCrypto.encrypt(kindKey, kind, itemId, fileKey);
             byte[] header = ByteBuffer.allocate(FIXED + blob.length).putInt(MAGIC).put(VERSION).putInt(CHUNK).put(prefix).putShort((short) blob.length).put(blob).array();
             byte[] aad = aad(header, kind, itemId);
             SecretKeySpec key = new SecretKeySpec(fileKey, "AES");
@@ -43,7 +43,7 @@ public final class DocCrypto {
         }
     }
 
-    public static InputStream decrypt(byte[] vmk, int kind, long itemId, InputStream in) throws IOException, GeneralSecurityException {
+    public static InputStream decrypt(byte[] kindKey, int kind, long itemId, InputStream in) throws IOException, GeneralSecurityException {
         byte[] fixed = readExactly(in, FIXED);
         ByteBuffer b = ByteBuffer.wrap(fixed);
         if (b.getInt() != MAGIC || b.get() != VERSION || b.getInt() != CHUNK)
@@ -54,7 +54,7 @@ public final class DocCrypto {
         if (blobLength > 1024) throw new GeneralSecurityException("Not a vault document");
         byte[] blob = readExactly(in, blobLength);
         byte[] header = ByteBuffer.allocate(FIXED + blobLength).put(fixed).put(blob).array();
-        byte[] fileKey = ItemCrypto.decrypt(vmk, kind, itemId, blob);
+        byte[] fileKey = ItemCrypto.decrypt(kindKey, kind, itemId, blob);
         return new Plain(new PushbackInputStream(in, 1), fileKey, prefix, aad(header, kind, itemId));
     }
 
