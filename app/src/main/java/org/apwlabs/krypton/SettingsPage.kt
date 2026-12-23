@@ -181,7 +181,18 @@ fun SettingsPage(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                     s = s,
                     options = listOf(0 to "System default", 1 to "Light", 2 to "Dark")
                 )
-                Toggle(title = "Wallpaper colors", Pref.Dynamic, s, summary = "Android 12 or later")
+                Toggle(
+                    title = "Wallpaper colors",
+                    pref = Pref.Dynamic,
+                    s = s,
+                    summary = "Android 12 or later"
+                )
+                Choice(
+                    title = "Dark style",
+                    pref = Pref.DarkStyle,
+                    s = s,
+                    options = listOf(0 to "Automatic", 1 to "Pure black", 2 to "Tinted")
+                )
             }
             Header(text = "About")
             Group {

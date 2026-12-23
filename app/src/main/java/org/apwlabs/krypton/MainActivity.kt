@@ -45,7 +45,7 @@ class MainActivity : FragmentActivity() {
             val dark = when (vm.settings[Pref.Theme]) {
                 1 -> false; 2 -> true; else -> isSystemInDarkTheme()
             }
-            KryptonTheme(dark, vm.settings.flag(Pref.Dynamic)) {
+            KryptonTheme(dark, vm.settings.flag(Pref.Dynamic), vm.settings[Pref.DarkStyle]) {
                 Crossfade(splash, animationSpec = tween(600), label = "launch") {
                     if (it) SplashScreen { splash = false } else VaultScreen(
                         vm, ::biometric, ::reauth
