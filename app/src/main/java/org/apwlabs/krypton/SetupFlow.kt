@@ -466,7 +466,7 @@ private fun ConfirmStep(
 }
 
 @Composable
-private fun SecretField(
+internal fun SecretField(
     state: TextFieldState,
     label: String,
     visible: Boolean,
