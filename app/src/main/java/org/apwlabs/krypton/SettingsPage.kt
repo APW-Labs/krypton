@@ -147,6 +147,12 @@ fun SettingsPage(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                 Entry(
                     title = "Activity log", summary = "See what was viewed, copied or changed",
                     onClick = { vm.requireAuth(always = true) { vm.page = Page.Activity } })
+                Toggle(
+                    title = "Fingerprint prompt on open",
+                    pref = Pref.AutoBiometric,
+                    s = s,
+                    summary = "Ask for your fingerprint as soon as the vault locks"
+                )
             }
             Header(text = "Password generator")
             Group {
