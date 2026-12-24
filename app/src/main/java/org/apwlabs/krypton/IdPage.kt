@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -54,18 +53,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.apwlabs.krypton.crypto.IdRules
 import org.apwlabs.krypton.data.DocFiles
 import org.apwlabs.krypton.data.IdSecret
 import org.apwlabs.krypton.data.IdTemplates
 import org.apwlabs.krypton.data.Item
 import org.apwlabs.krypton.data.Kind
 import org.apwlabs.krypton.scan.ScanDialog
+import org.apwlabs.krypton.ui.IdFace
 import org.apwlabs.krypton.ui.theme.colors
 import java.io.ByteArrayInputStream
 import java.text.SimpleDateFormat
@@ -227,56 +224,13 @@ fun IdPage(vm: VaultViewModel, item: Item) {
                 }
             }
 
-            Surface(
-                Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1.586f),
-                RoundedCornerShape(28.dp),
-                container,
-                content
-            ) {
-                Column(Modifier.padding(24.dp), Arrangement.SpaceBetween) {
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        Arrangement.SpaceBetween,
-                        Alignment.CenterVertically
-                    ) {
-                        Text(
-                            type?.label ?: item.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1
-                        )
-                        Icon(painterResource(R.drawable.ic_id), null)
-                    }
-                    Text(
-                        if (type != null && number != null) IdRules.format(
-                            type, number
-                        ) else "•••• •••• ••••",
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 20.sp,
-                        maxLines = 1
-                    )
-                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.Bottom) {
-                        Column(Modifier.weight(1f)) {
-                            Text("NAME", style = MaterialTheme.typography.labelSmall)
-                            Text(
-                                shown?.values?.get("name") ?: "••••••••",
-                                style = MaterialTheme.typography.bodyLarge,
-                                maxLines = 1
-                            )
-                        }
-                        if (shown == null || shown?.values?.containsKey("dob") == true) Column(
-                            horizontalAlignment = Alignment.End
-                        ) {
-                            Text("BORN", style = MaterialTheme.typography.labelSmall)
-                            Text(
-                                shown?.values?.get("dob") ?: "••/••/••••",
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                        }
-                    }
-                }
-            }
+            IdFace(
+                type = type,
+                title = item.title,
+                number = number,
+                name = shown?.values?.get("name"),
+                dob = shown?.values?.get("dob")
+            )
 
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Block(RoundedCornerShape(28.dp, 28.dp, 4.dp, 4.dp)) {
