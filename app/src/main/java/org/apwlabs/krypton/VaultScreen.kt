@@ -63,7 +63,7 @@ fun VaultScreen(vm: VaultViewModel, biometric: (Boolean) -> Unit, reauth: () -> 
         }) { screen ->
             when (screen) {
                 Screen.Setup -> SetupFlow(vm)
-                Screen.Locked -> Unlock(vm, biometric)
+                Screen.Locked -> UnlockScreen(vm, biometric)
                 Screen.Unlocked -> Pages(vm, biometric, reauth)
             }
         }
