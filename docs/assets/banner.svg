@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img"
+    aria-label="Krypton, a private vault for Android">
+    <defs>
+        <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#010006" />
+            <stop offset=".55" stop-color="#1c0005" />
+            <stop offset="1" stop-color="#6b0205" />
+        </linearGradient>
+        <linearGradient id="badge" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#ff6a30" />
+            <stop offset=".3" stop-color="#ee0d0d" />
+            <stop offset=".72" stop-color="#8c0103" />
+            <stop offset="1" stop-color="#3a0004" />
+        </linearGradient>
+        <linearGradient id="ks" gradientUnits="userSpaceOnUse" x1="290" y1="1370" x2="290" y2="850">
+            <stop offset="0" stop-color="#ecd9da" />
+            <stop offset="1" stop-color="#fdfdfd" />
+        </linearGradient>
+        <linearGradient id="ku" gradientUnits="userSpaceOnUse" x1="440" y1="720" x2="850" y2="400">
+            <stop offset="0" stop-color="#ecd9da" />
+            <stop offset="1" stop-color="#fdfdfd" />
+        </linearGradient>
+        <linearGradient id="kl" gradientUnits="userSpaceOnUse" x1="500" y1="750" x2="850" y2="1000">
+            <stop offset="0" stop-color="#ecd9da" />
+            <stop offset="1" stop-color="#fdfdfd" />
+        </linearGradient>
+    </defs>
+    <rect width="1200" height="300" rx="28" fill="url(#bg)" />
+    <g fill="none" stroke="#ffffff" stroke-opacity=".07">
+        <circle cx="1060" cy="60" r="60" />
+        <circle cx="1060" cy="60" r="110" />
+        <circle cx="1060" cy="60" r="160" />
+        <circle cx="1060" cy="60" r="210" />
+        <circle cx="1060" cy="60" r="260" />
+    </g>
+    <circle cx="170" cy="150" r="76" fill="url(#badge)" />
+    <g transform="translate(124.95 103.69) scale(0.062)">
+        <path fill="url(#ku)"
+            d="M438 604L960 150C1023 94 1085 67 1170 67H1320C1418 67 1469 128 1469 215C1469 405 1300 630 1130 630L720 645C560 652 487 695 438 808Z" />
+        <path fill="url(#kl)"
+            d="M490 783C490 743 545 705 605 705C640 705 680 715 720 733L1335 1006C1425 1047 1470 1122 1470 1210V1240C1470 1350 1390 1427 1285 1427H1165C1085 1427 1037 1398 990 1346L520 830C500 808 490 798 490 783Z" />
+        <path fill="url(#ks)"
+            d="M80 330C80 245 149 171 237 171C345 171 440 290 440 430V1215C440 1302 372 1370 286 1370C180 1370 80 1268 80 1160Z" />
+    </g>
+    <text x="290" y="158" font-family="Roboto, 'Segoe UI', Helvetica, Arial, sans-serif"
+        font-size="88" font-weight="700" fill="#ffffff">Krypton
+    </text>
+    <text x="293" y="208" font-family="Roboto, 'Segoe UI', Helvetica, Arial, sans-serif"
+        font-size="28" fill="#fecaca">A private vault for passwords, links, cards, IDs and documents
+    </text>
+</svg>
