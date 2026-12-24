@@ -60,6 +60,7 @@ sealed interface Page {
     data object Settings : Page
     data object About : Page
     data object Activity : Page
+    data object Add : Page
 
     data class Link(val item: Item) : Page
     data class Password(val item: Item) : Page
