@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -49,13 +48,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.apwlabs.krypton.crypto.CardRules
 import org.apwlabs.krypton.data.Item
 import org.apwlabs.krypton.data.Kind
+import org.apwlabs.krypton.ui.PaymentCard
 import org.apwlabs.krypton.ui.theme.colors
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -187,53 +185,12 @@ fun CardPage(vm: VaultViewModel, item: Item) {
                     }
                 }
             }
-
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(1.586f),
-                shape = RoundedCornerShape(size = 28.dp),
-                color = container,
-                contentColor = content
-            ) {
-                Column(
-                    modifier = Modifier.padding(all = 24.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(shown?.let { CardRules.brand(it.number).label } ?: "Card",
-                            style = MaterialTheme.typography.titleMedium)
-                        Icon(painterResource(id = R.drawable.ic_card), contentDescription = null)
-                    }
-                    Text(shown?.let { CardRules.format(it.number) } ?: "•••• •••• •••• ••••",
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 20.sp,
-                        maxLines = 1)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Bottom
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(text = "CARDHOLDER", style = MaterialTheme.typography.labelSmall)
-                            Text(text = shown?.holder?.ifBlank { "—" } ?: "••••••••",
-                                style = MaterialTheme.typography.bodyLarge,
-                                maxLines = 1)
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(text = "EXPIRES", style = MaterialTheme.typography.labelSmall)
-                            Text(
-                                text = shown?.expiry ?: "••/••",
-                                style = MaterialTheme.typography.bodyLarge
-                            )
-                        }
-                    }
-                }
-            }
+            PaymentCard(
+                brand = shown?.let { CardRules.brand(it.number) },
+                number = shown?.let { CardRules.format(it.number) },
+                holder = shown?.holder,
+                expiry = shown?.expiry
+            )
             if (expired) Text(
                 text = "This card has expired",
                 modifier = Modifier.padding(horizontal = 8.dp),
