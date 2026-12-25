@@ -42,7 +42,7 @@ android {
             storeFile = file("release.jks")
             storePassword = "kryptonreleasepass"
             keyAlias = "krypton"
-            keyPassword = "your_pass"
+            keyPassword = "kryptonreleasepass"
         }
     }
 

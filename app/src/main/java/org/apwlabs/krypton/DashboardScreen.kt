@@ -465,13 +465,13 @@ private fun EmptyState(onAdd: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 48.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(space = 12.dp),
+            .padding(top = 16.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(space = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
-                .size(size = 110.dp)
+                .size(size = 96.dp)
                 .background(color = c.secondaryContainer, shape = MaterialShapes.Cookie12Sided.toShape()),
             contentAlignment = Alignment.Center
         ) {
@@ -482,19 +482,19 @@ private fun EmptyState(onAdd: () -> Unit) {
                 tint = c.onSecondaryContainer
             )
         }
-        Spacer(modifier = Modifier.height(height = 16.dp))
-        Text(text = "Your vault is empty", style = MaterialTheme.typography.headlineMedium)
+        Spacer(modifier = Modifier.height(height = 4.dp))
+        Text(text = "Your vault is empty", style = MaterialTheme.typography.titleLarge)
         Text(
             text = "Add passwords, cards, IDs, links and documents. Everything stays encrypted on this phone.",
-            modifier = Modifier.padding(horizontal = 16.dp),
+            modifier = Modifier.padding(horizontal = 24.dp),
             color = c.onSurfaceVariant,
             textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyLarge
+            style = MaterialTheme.typography.bodyMedium
         )
         Spacer(modifier = Modifier.height(height = 8.dp))
         Button(
             onClick = onAdd,
-            modifier = Modifier.height(height = 56.dp),
+            modifier = Modifier.height(height = 50.dp),
             shapes = ButtonDefaults.shapes()
         ) {
             Text(text = "Add your first item")
