@@ -27,8 +27,8 @@ flowchart LR
 ## How it works
 
 1. **Unlock** opens the database with its own key, derived from the master key.
-2. **Vault card.** Shows the item total, a live countdown to auto-lock (it restarts whenever you touch the screen) and chips for fingerprint and screenshot protection.
-3. **Categories.** Five tiles show counts. Tapping one filters the list.
+2. **Vault card.** Shows the item total, a live countdown to auto-lock (it restarts whenever you touch the screen) and a stats row for auto-lock, fingerprint and screenshot protection.
+3. **Categories.** A wide Passwords tile and four more, each showing its count. Tapping one filters the list.
 4. **Recent.** The newest items first, with relative times. Search filters titles and tags as you type.
 5. **Add.** The + button opens a full-screen flow. Choose a category, fill in its own form, and watch cards and IDs preview as you type.
 6. **Lock** closes the database and wipes its key.
