@@ -1,7 +1,6 @@
 @file:OptIn(
     androidx.compose.material3.ExperimentalMaterial3Api::class,
-    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
-    androidx.compose.foundation.layout.ExperimentalLayoutApi::class
+    androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class
 )
 
 package org.apwlabs.krypton
@@ -10,12 +9,13 @@ import android.os.SystemClock
 import android.text.format.DateUtils
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -37,6 +37,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeTopAppBar
@@ -49,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
@@ -63,20 +65,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import org.apwlabs.krypton.data.Item
 import org.apwlabs.krypton.data.Kind
 import org.apwlabs.krypton.ui.theme.colors
-import kotlin.time.Duration.Companion.milliseconds
 
 internal val Kind.icon
     get() = when (this) {
@@ -86,7 +85,6 @@ internal val Kind.icon
         Kind.Document -> R.drawable.ic_document
         Kind.Identity -> R.drawable.ic_id
     }
-private val tileOrder = listOf(Kind.Password, Kind.Card, Kind.Link, Kind.Document, Kind.Identity)
 internal val privateKeyboard =
     KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password)
 internal val numberKeyboard =
@@ -97,74 +95,120 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
     val index = vm.index ?: return
     val c = MaterialTheme.colorScheme
     val search = rememberTextFieldState()
-    var filter by remember { mutableStateOf<Kind?>(null) }
-    var showAll by remember { mutableStateOf(false) }
+    var filter by remember { mutableStateOf<Kind?>(value = null) }
+    var showAll by remember { mutableStateOf(value = false) }
     val query = search.text.toString().trim()
-    val counts = remember(index) { index.counts() }
+    val counts = remember(key1 = index) { index.counts() }
     val total = counts.values.sum()
-    val results = remember(index, query, filter) { index.search(query, filter) }
+    val results = remember(key1 = index, key2 = query, key3 = filter) { index.search(query = query, kind = filter) }
     val browsing = query.isEmpty() && filter == null
-    val visible = if (browsing && !showAll) results.take(6) else results
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(rememberTopAppBarState())
-    LaunchedEffect(query) { vm.touch() }
+    val visible = if (browsing && !showAll) results.take(n = 6) else results
+    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior(state = rememberTopAppBarState())
+    LaunchedEffect(key1 = query) { vm.touch() }
 
-    Scaffold(modifier = Modifier.nestedScroll(scroll.nestedScrollConnection), topBar = {
-        LargeTopAppBar(
-            title = { Text(text = "Krypton") }, actions = {
-                IconButton(onClick = {
-                    vm.page = Page.Settings
-                }) {
+    fun toggle(kind: Kind) {
+        filter = if (filter == kind) null else kind
+        showAll = false
+    }
+
+    Scaffold(
+        modifier = Modifier.nestedScroll(connection = scroll.nestedScrollConnection),
+        topBar = {
+            LargeTopAppBar(
+                title = { Text(text = "Krypton") },
+                actions = {
+                    IconButton(onClick = { vm.page = Page.Settings }) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_settings),
+                            contentDescription = "Settings"
+                        )
+                    }
+                    IconButton(onClick = vm::lock) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_lock_outline),
+                            contentDescription = "Lock vault",
+                            modifier = Modifier.size(width = 20.dp, height = 24.dp)
+                        )
+                    }
+                },
+                expandedHeight = 112.dp,
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = c.surface,
+                    scrolledContainerColor = c.surface
+                ),
+                scrollBehavior = scroll
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                text = { Text(text = "Add item") },
+                icon = {
                     Icon(
-                        painter = painterResource(id = R.drawable.ic_settings),
-                        contentDescription = "Settings"
+                        painter = painterResource(id = R.drawable.ic_add),
+                        contentDescription = "Add item"
                     )
-                }
-                IconButton(onClick = vm::lock) {
-                    Icon(
-                        painter = painterResource(id = R.drawable.ic_lock_outline),
-                        contentDescription = "Lock vault",
-                        modifier = Modifier.size(20.dp, 24.dp)
-                    )
-                }
-            }, expandedHeight = 128.dp, colors = TopAppBarDefaults.topAppBarColors(
-                containerColor = c.surface, scrolledContainerColor = c.surface
-            ), scrollBehavior = scroll
-        )
-    }, floatingActionButton = {
-        ExtendedFloatingActionButton(
-            text = { Text("Add item") },
-            icon = { Icon(painterResource(R.drawable.ic_add), "Add item") },
-            expanded = scroll.state.collapsedFraction < 0.5f,
-            onClick = { vm.page = Page.Add })
-    }) { inner ->
+                },
+                expanded = scroll.state.collapsedFraction < 0.5f,
+                onClick = { vm.page = Page.Add }
+            )
+        }
+    ) { inner ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues = inner)
                 .imePadding(),
             contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(space = 8.dp)
         ) {
-            item { SearchField(search) }
-            if (query.isEmpty()) item { VaultCard(vm, total) }
+            item { SearchField(state = search) }
+            if (query.isEmpty()) item { VaultCard(vm = vm, total = total) }
 
             if (total == 0 && query.isEmpty()) {
-                item { EmptyState { vm.page = Page.Add } }
+                item { EmptyState(onAdd = { vm.page = Page.Add }) }
             } else {
                 if (query.isEmpty()) item {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(space = 8.dp)) {
                         Header(text = "Categories")
-                        tileOrder.chunked(size = 2).forEach { pair ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                pair.forEach { kind ->
-                                    Tile(
-                                        kind, counts[kind] ?: 0, filter == kind, Modifier.weight(1f)
-                                    ) {
-                                        filter = if (filter == kind) null else kind
-                                        showAll = false
-                                    }
-                                }
-                            }
+                        Tile(
+                            kind = Kind.Password,
+                            counts = counts,
+                            filter = filter,
+                            modifier = Modifier.fillMaxWidth(),
+                            wide = true,
+                            onClick = { toggle(kind = Kind.Password) }
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(space = 8.dp)) {
+                            Tile(
+                                kind = Kind.Card,
+                                counts = counts,
+                                filter = filter,
+                                modifier = Modifier.weight(weight = 1f),
+                                onClick = { toggle(kind = Kind.Card) }
+                            )
+                            Tile(
+                                kind = Kind.Identity,
+                                counts = counts,
+                                filter = filter,
+                                modifier = Modifier.weight(weight = 1f),
+                                onClick = { toggle(kind = Kind.Identity) }
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(space = 8.dp)) {
+                            Tile(
+                                kind = Kind.Link,
+                                counts = counts,
+                                filter = filter,
+                                modifier = Modifier.weight(weight = 1f),
+                                onClick = { toggle(kind = Kind.Link) }
+                            )
+                            Tile(
+                                kind = Kind.Document,
+                                counts = counts,
+                                filter = filter,
+                                modifier = Modifier.weight(weight = 1f),
+                                onClick = { toggle(kind = Kind.Document) }
+                            )
                         }
                     }
                 }
@@ -176,69 +220,84 @@ fun Dashboard(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                     ) {
                         Header(
                             text = when {
-                                query.isNotEmpty() -> "Results"; f != null -> f.label; else -> "Recent"
-                            }, modifier = Modifier.weight(1f)
+                                query.isNotEmpty() -> "Results"
+                                f != null -> f.label
+                                else -> "Recent"
+                            },
+                            modifier = Modifier.weight(weight = 1f)
                         )
-                        if (f != null) TextButton(onClick = { filter = null }) { Text("Clear") }
+                        if (f != null) {
+                            TextButton(onClick = { filter = null }) {
+                                Text(text = "Clear")
+                            }
+                        }
                     }
                 }
                 if (visible.isEmpty()) item {
                     Text(
-                        text = "No matches", modifier = Modifier.padding(16.dp), c.onSurfaceVariant
+                        text = "No matches",
+                        modifier = Modifier.padding(all = 16.dp),
+                        color = c.onSurfaceVariant
                     )
-                }
-                else item {
+                } else item {
                     Group {
-                        visible.forEach { entry ->
-                            key(entry.id) {
-                                val (container, content) = entry.kind.colors()
-                                val whenText = DateUtils.getRelativeTimeSpanString(
-                                    entry.updated,
-                                    System.currentTimeMillis(),
-                                    DateUtils.MINUTE_IN_MILLIS
-                                ).toString()
-                                Entry(
-                                    title = entry.title,
-                                    summary = listOfNotNull(
-                                        entry.kind.label,
-                                        whenText,
-                                        entry.tags.ifBlank { null }).joinToString(" · "),
-                                    leading = {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(40.dp)
-                                                .background(color = container, CircleShape),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                painter = painterResource(id = entry.kind.icon),
-                                                contentDescription = null,
-                                                modifier = Modifier.size(20.dp),
-                                                tint = content
-                                            )
-                                        }
-                                    },
-                                    onClick = {
-                                        vm.page = when (entry.kind) {
-                                            Kind.Password -> Page.Password(entry)
-                                            Kind.Link -> Page.Link(entry)
-                                            Kind.Card -> Page.Card(entry)
-                                            Kind.Document -> Page.Document(entry)
-                                            Kind.Identity -> Page.Id(entry)
-                                        }
-                                    })
+                        visible.forEach { item ->
+                            key(item.id) {
+                                ItemRow(vm = vm, item = item)
                             }
                         }
                     }
                 }
                 if (browsing && !showAll && results.size > 6) item {
                     TextButton(
-                        onClick = { showAll = true }, Modifier.fillMaxWidth()
-                    ) { Text("Show all ${results.size} items") }
+                        onClick = { showAll = true },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(text = "Show all ${results.size} items")
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun ItemRow(vm: VaultViewModel, item: Item) {
+    val (container, content) = item.kind.colors()
+    val age = if (System.currentTimeMillis() - item.updated < 60_000) "Just now"
+    else DateUtils.getRelativeTimeSpanString(
+        item.updated,
+        System.currentTimeMillis(),
+        DateUtils.MINUTE_IN_MILLIS
+    ).toString()
+    Entry(
+        title = item.title,
+        summary = listOfNotNull(item.kind.label, age, item.tags.ifBlank { null }).joinToString(separator = " · "),
+        leading = {
+            Box(
+                modifier = Modifier
+                    .size(size = 40.dp)
+                    .background(color = container, shape = CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(id = item.kind.icon),
+                    contentDescription = null,
+                    modifier = Modifier.size(size = 20.dp),
+                    tint = content
+                )
+            }
+        },
+        onClick = {
+            vm.page = when (item.kind) {
+                Kind.Password -> Page.Password(item = item)
+                Kind.Link -> Page.Link(item = item)
+                Kind.Card -> Page.Card(item = item)
+                Kind.Document -> Page.Document(item = item)
+                Kind.Identity -> Page.Id(item = item)
+            }
+        }
+    )
 }
 
 @Composable
@@ -247,10 +306,11 @@ private fun SearchField(state: TextFieldState) {
     TextField(
         state = state,
         modifier = Modifier.fillMaxWidth(),
-        placeholder = { Text("Search your vault") },
+        placeholder = { Text(text = "Search your vault") },
         leadingIcon = {
             Icon(
-                painter = painterResource(id = R.drawable.ic_search), contentDescription = null
+                painter = painterResource(id = R.drawable.ic_search),
+                contentDescription = null
             )
         },
         keyboardOptions = privateKeyboard,
@@ -272,91 +332,131 @@ private fun VaultCard(vm: VaultViewModel, total: Int) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape = RoundedCornerShape(size = 28.dp))
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(c.primaryContainer, c.tertiaryContainer),
-                    start = Offset.Zero,
-                    end = Offset.Infinite
-                )
+            .clip(shape = RoundedCornerShape(size = 24.dp))
+            .background(color = c.primaryContainer)
+    ) {
+        Box(modifier = Modifier.matchParentSize()) {
+            Box(
+                modifier = Modifier
+                    .size(size = 200.dp)
+                    .align(alignment = Alignment.TopEnd)
+                    .offset(x = 70.dp, y = (-80).dp)
+                    .rotate(degrees = 14f)
+                    .background(color = ink.copy(alpha = 0.07f), shape = MaterialShapes.Cookie12Sided.toShape())
             )
-            .drawBehind {
-                repeat(times = 9) { i ->
-                    drawCircle(
-                        color = ink.copy(alpha = 0.07f - i * 0.005f),
-                        radius = (24 + i * 22).dp.toPx(),
-                        center = Offset(size.width * 0.92f, size.height * 0.15f),
-                        style = Stroke(width = 1.dp.toPx())
-                    )
-                }
-            }
-            .padding(20.dp)) {
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Box(
+                modifier = Modifier
+                    .size(size = 64.dp)
+                    .align(alignment = Alignment.TopEnd)
+                    .offset(x = (-96).dp, y = 26.dp)
+                    .border(width = 1.5.dp, color = ink.copy(alpha = 0.12f), shape = CircleShape)
+            )
+        }
+
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(space = 10.dp)
+        ) {
             Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(space = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
                     modifier = Modifier
-                        .size(56.dp)
-                        .background(
-                            color = ink.copy(alpha = 0.12f),
-                            shape = MaterialShapes.Cookie9Sided.toShape()
-                        ), contentAlignment = Alignment.Center
+                        .size(size = 52.dp)
+                        .background(color = ink.copy(alpha = 0.12f), shape = MaterialShapes.Cookie9Sided.toShape()),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         painter = painterResource(id = R.drawable.ic_lock_outline),
                         contentDescription = null,
-                        modifier = Modifier.size(width = 20.dp, height = 24.dp),
+                        modifier = Modifier.size(width = 18.dp, height = 22.dp),
                         tint = ink
                     )
                 }
                 Column {
+                    Text(text = "Vault unlocked", style = MaterialTheme.typography.titleLarge, color = ink)
                     Text(
-                        text = "Vault unlocked",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = ink
-                    )
-                    Text(
-                        if (total == 1) "1 item, encrypted on this phone" else "$total items, encrypted on this phone",
+                        text = if (total == 1) "1 item · encrypted on this phone" else "$total items · encrypted on this phone",
                         style = MaterialTheme.typography.bodyMedium,
                         color = ink.copy(alpha = 0.8f)
                     )
                 }
             }
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+            HorizontalDivider(color = ink.copy(alpha = 0.2f))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(intrinsicSize = IntrinsicSize.Min)
             ) {
-                LockChip(vm, ink)
-                StatusPill(text = if (vm.biometricOn) "Fingerprint on" else "Fingerprint off", ink)
-                StatusPill(text = "Screenshots blocked", ink)
+                Stat(
+                    label = "Auto-lock",
+                    icon = R.drawable.ic_timer,
+                    value = lockCountdown(vm = vm),
+                    ink = ink,
+                    modifier = Modifier.weight(weight = 1f),
+                    first = true
+                )
+                VerticalDivider(color = ink.copy(alpha = 0.2f))
+                Stat(
+                    label = "Fingerprint",
+                    icon = R.drawable.ic_fingerprint,
+                    value = if (vm.biometricOn) "On" else "Off",
+                    ink = ink,
+                    modifier = Modifier.weight(weight = 1f)
+                )
+                VerticalDivider(color = ink.copy(alpha = 0.2f))
+                Stat(
+                    label = "Screenshots",
+                    icon = R.drawable.ic_shield_check,
+                    value = "Blocked",
+                    ink = ink,
+                    modifier = Modifier.weight(weight = 1f)
+                )
             }
         }
     }
 }
 
 @Composable
-private fun LockChip(vm: VaultViewModel, ink: Color) {
-    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(Unit) {
+private fun lockCountdown(vm: VaultViewModel): String {
+    var now by remember { mutableLongStateOf(value = SystemClock.elapsedRealtime()) }
+    LaunchedEffect(key1 = Unit) {
         while (true) {
             now = SystemClock.elapsedRealtime()
-            delay(1000.milliseconds)
+            delay(timeMillis = 1000)
         }
     }
-    val left = ((vm.lockAt - now) / 1000).coerceAtLeast(0)
-    StatusPill("Locks in ${left / 60}:${(left % 60).toString().padStart(2, '0')}", ink)
+    val left = ((vm.lockAt - now) / 1000).coerceAtLeast(minimumValue = 0)
+    return "${left / 60}:${(left % 60).toString().padStart(length = 2, padChar = '0')}"
 }
 
 @Composable
-private fun StatusPill(text: String, ink: Color) =
-    Surface(shape = CircleShape, color = ink.copy(alpha = 0.12f), contentColor = ink) {
-        Text(
-            text = text,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            style = MaterialTheme.typography.labelMedium
-        )
+private fun Stat(
+    label: String,
+    icon: Int,
+    value: String,
+    ink: Color,
+    modifier: Modifier,
+    first: Boolean = false
+) =
+    Column(
+        modifier = modifier.padding(start = if (first) 0.dp else 14.dp),
+        verticalArrangement = Arrangement.spacedBy(space = 4.dp)
+    ) {
+        Text(text = label, style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.8f))
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(space = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                painter = painterResource(id = icon),
+                contentDescription = null,
+                modifier = Modifier.size(size = 20.dp),
+                tint = ink
+            )
+            Text(text = value, style = MaterialTheme.typography.titleMedium, color = ink)
+        }
     }
 
 @Composable
@@ -365,106 +465,127 @@ private fun EmptyState(onAdd: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .padding(top = 48.dp, bottom = 32.dp),
+        verticalArrangement = Arrangement.spacedBy(space = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
             modifier = Modifier
-                .size(96.dp)
-                .background(
-                    color = c.secondaryContainer, shape = MaterialShapes.Cookie9Sided.toShape()
-                ), contentAlignment = Alignment.Center
+                .size(size = 110.dp)
+                .background(color = c.secondaryContainer, shape = MaterialShapes.Cookie12Sided.toShape()),
+            contentAlignment = Alignment.Center
         ) {
             Icon(
                 painter = painterResource(id = R.drawable.ic_add),
                 contentDescription = null,
-                modifier = Modifier.size(36.dp),
+                modifier = Modifier.size(size = 32.dp),
                 tint = c.onSecondaryContainer
             )
         }
-        Text(text = "Your vault is empty", style = MaterialTheme.typography.headlineSmall)
+        Spacer(modifier = Modifier.height(height = 16.dp))
+        Text(text = "Your vault is empty", style = MaterialTheme.typography.headlineMedium)
         Text(
-            text = "Add passwords, cards, IDs, links and documents. Everything is encrypted on this phone.",
+            text = "Add passwords, cards, IDs, links and documents. Everything stays encrypted on this phone.",
             modifier = Modifier.padding(horizontal = 16.dp),
             color = c.onSurfaceVariant,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyLarge
         )
-        Spacer(Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(height = 8.dp))
         Button(
-            onClick = onAdd, modifier = Modifier.height(56.dp), shapes = ButtonDefaults.shapes()
-        ) { Text(text = "Add your first item") }
+            onClick = onAdd,
+            modifier = Modifier.height(height = 56.dp),
+            shapes = ButtonDefaults.shapes()
+        ) {
+            Text(text = "Add your first item")
+        }
     }
 }
 
 @Composable
 private fun Tile(
-    kind: Kind, count: Int, selected: Boolean, modifier: Modifier, onClick: () -> Unit
+    kind: Kind,
+    counts: Map<Kind, Int>,
+    filter: Kind?,
+    modifier: Modifier,
+    wide: Boolean = false,
+    onClick: () -> Unit
 ) {
     val (container, content) = kind.colors()
+    val count = counts[kind] ?: 0
+    val label = if (count == 1) "1 item" else "$count items"
     Surface(
         onClick = onClick,
-        modifier = modifier.height(136.dp),
-        shape = RoundedCornerShape(28.dp),
+        modifier = modifier.height(height = if (wide) 68.dp else 96.dp),
+        shape = RoundedCornerShape(size = 24.dp),
         color = container,
         contentColor = content,
-        border = if (selected) BorderStroke(2.dp, content) else null
+        border = if (filter == kind) BorderStroke(width = 2.dp, color = content) else null
     ) {
-        Box(
-            modifier = Modifier.background(
-                brush = Brush.linearGradient(
-                    colors = listOf(
-                        Color.Transparent, content.copy(alpha = 0.14f)
-                    )
-                )
-            )
-        ) {
+        Box {
             Icon(
                 painter = painterResource(id = kind.icon),
                 contentDescription = null,
                 modifier = Modifier
-                    .size(104.dp)
-                    .align(Alignment.BottomEnd)
-                    .offset(24.dp, 24.dp)
-                    .alpha(0.13f)
+                    .size(size = if (wide) 84.dp else 80.dp)
+                    .align(alignment = if (wide) Alignment.CenterEnd else Alignment.BottomEnd)
+                    .offset(x = 18.dp, y = if (wide) 6.dp else 18.dp)
+                    .alpha(alpha = 0.12f)
             )
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(all = 18.dp),
-                verticalArrangement = Arrangement.SpaceBetween
-            ) {
+            if (wide) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 14.dp),
+                    horizontalArrangement = Arrangement.spacedBy(space = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(40.dp)
-                            .background(color = content.copy(alpha = 0.14f), CircleShape),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(id = kind.icon),
-                            contentDescription = null,
-                            Modifier.size(22.dp)
+                    TileBadge(kind = kind, content = content, size = 40.dp)
+                    Column {
+                        Text(text = kind.label, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.alpha(alpha = 0.8f)
                         )
                     }
-                    Text(text = "$count", style = MaterialTheme.typography.headlineMedium)
                 }
-                Column {
-                    Text(text = kind.label, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        text = if (count == 1) "1 item" else "$count items",
-                        style = MaterialTheme.typography.bodySmall,
-                        modifier = Modifier.alpha(0.8f)
-                    )
+            } else {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(all = 12.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    TileBadge(kind = kind, content = content, size = 36.dp)
+                    Column {
+                        Text(text = kind.label, style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.alpha(alpha = 0.8f)
+                        )
+                    }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun TileBadge(kind: Kind, content: Color, size: androidx.compose.ui.unit.Dp) =
+    Box(
+        modifier = Modifier
+            .size(size = size)
+            .background(color = content.copy(alpha = 0.16f), shape = CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(id = kind.icon),
+            contentDescription = null,
+            modifier = Modifier.size(size = size * 0.55f)
+        )
+    }
 
 @Composable
 internal fun Header(text: String, modifier: Modifier = Modifier) = Text(
@@ -475,11 +596,12 @@ internal fun Header(text: String, modifier: Modifier = Modifier) = Text(
 )
 
 @Composable
-internal fun Group(content: @Composable ColumnScope.() -> Unit) = Column(
-    modifier = Modifier.clip(shape = RoundedCornerShape(size = 24.dp)),
-    verticalArrangement = Arrangement.spacedBy(2.dp),
-    content = content
-)
+internal fun Group(content: @Composable ColumnScope.() -> Unit) =
+    Column(
+        modifier = Modifier.clip(shape = RoundedCornerShape(size = 24.dp)),
+        verticalArrangement = Arrangement.spacedBy(space = 2.dp),
+        content = content
+    )
 
 @Composable
 internal fun Entry(
@@ -488,18 +610,21 @@ internal fun Entry(
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     onClick: (() -> Unit)? = null
-) = Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(4.dp)) {
+) = Surface(
+    color = MaterialTheme.colorScheme.surfaceContainer,
+    shape = RoundedCornerShape(size = 4.dp)
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .then(other = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .heightIn(min = 72.dp)
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(space = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         leading?.invoke()
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(weight = 1f)) {
             Text(text = title, style = MaterialTheme.typography.titleMedium)
             Text(
                 text = summary,
