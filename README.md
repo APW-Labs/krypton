@@ -120,7 +120,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
 
 ## Built with
 
-[libsodium](https://libsodium.org), [SQLCipher](https://www.zetetic.net/sqlcipher/), [OpenCV](https://opencv.org), [CameraX](https://developer.android.com/media/camera/camerax) and [Material Design 3](https://m3.material.io).
+[libsodium](https://libsodium.org), [SQLCipher](https://www.zetetic.net/sqlcipher/), [OpenCV](https://opencv.org), [CameraX](https://developer.android.com/media/camera/camerax) [Material Design 3](https://m3.material.io), and the fingerprint icon from [Lucide](https://lucide.dev) (ISC license).
 
 ## License
 
