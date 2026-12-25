@@ -12,6 +12,7 @@ import android.os.PersistableBundle
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
@@ -87,7 +88,10 @@ class VaultViewModel(
     var page by mutableStateOf<Page>(Page.Home)
     val biometricSupported = Build.VERSION.SDK_INT >= 30
 
-    var index by mutableStateOf<VaultIndex?>(null); private set
+    var index by mutableStateOf<VaultIndex?>(null)
+        private set
+    var lockAt by mutableLongStateOf(0L)
+        private set
     private var idle: Job? = null
 
     var authAction by mutableStateOf<(() -> Unit)?>(null); private set
@@ -214,9 +218,13 @@ class VaultViewModel(
 
     fun touch() {
         idle?.cancel()
-        if (master != null) idle = viewModelScope.launch {
-            delay((settings[Pref.AutoLock] * 1000L).milliseconds)
-            lock()
+        if (master != null) {
+            val ms = settings[Pref.AutoLock] * 1000L
+            lockAt = SystemClock.elapsedRealtime() + ms
+            idle = viewModelScope.launch {
+                delay(ms.milliseconds)
+                lock()
+            }
         }
     }
 
