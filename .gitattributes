@@ -1,0 +1,14 @@
+# Force Markdown and CMake to be counted
+*.md linguist-detectable=true
+*.markdown linguist-detectable=true
+CMakeLists.txt linguist-detectable=true
+*.cmake linguist-detectable=true
+
+# Ensure C++, Kotlin, Java, and Python are never ignored if inside build/vendor folders
+*.cpp linguist-detectable=true
+*.hpp linguist-detectable=true
+*.h linguist-detectable=true
+*.kt linguist-detectable=true
+*.kts linguist-detectable=true
+*.java linguist-detectable=true
+*.py linguist-detectable=true
