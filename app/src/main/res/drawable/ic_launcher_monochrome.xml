@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="1254" android:viewportHeight="1254">
+    <!-- The K is enlarged 20% so it fills the visible part of the icon but stays inside the safe zone -->
+    <group android:pivotX="628" android:pivotY="619" android:scaleX="1.2" android:scaleY="1.2">
+        <group android:translateX="370" android:translateY="370" android:scaleX="0.333333" android:scaleY="0.333333">
+        <path android:pathData="M438 604L960 150C1023 94 1085 67 1170 67H1320C1418 67 1469 128 1469 215C1469 405 1300 630 1130 630L720 645C560 652 487 695 438 808Z" android:fillColor="#FF000000"/>
+        <path android:pathData="M490 783C490 743 545 705 605 705C640 705 680 715 720 733L1335 1006C1425 1047 1470 1122 1470 1210V1240C1470 1350 1390 1427 1285 1427H1165C1085 1427 1037 1398 990 1346L520 830C500 808 490 798 490 783Z" android:fillColor="#FF000000"/>
+        <path android:pathData="M80 330C80 245 149 171 237 171C345 171 440 290 440 430V1215C440 1302 372 1370 286 1370C180 1370 80 1268 80 1160Z" android:fillColor="#FF000000"/>
+        </group>
+    </group>
+</vector>
