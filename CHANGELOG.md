@@ -18,6 +18,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Master key held in guarded native memory
 - Memory checks for native and Java memory
 - Pure-black dark theme and a dark style option
+- App icon with adaptive layers and a monochrome layer for themed icons
 
 ### Security
 - libsodium pinned to an exact commit
