@@ -133,7 +133,7 @@ fun VaultTab(vm: VaultViewModel) {
                                 topEnd = 12.dp,
                                 bottomEnd = 56.dp,
                                 bottomStart = 12.dp
-                            ), height = 112.dp, modifier = Modifier.fillMaxWidth()
+                            ), height = 136.dp, modifier = Modifier.fillMaxWidth()
                         ) { open(Kind.Document) }
                     }
                 }
