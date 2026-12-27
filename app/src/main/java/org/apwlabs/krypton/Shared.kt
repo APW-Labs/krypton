@@ -1,17 +1,29 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-
 package org.apwlabs.krypton
 
 import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.material3.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,15 +54,18 @@ internal val numberKeyboard =
 
 @Composable
 internal fun Header(text: String, modifier: Modifier = Modifier) = Text(
-    text,
-    modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp),
-    MaterialTheme.colorScheme.primary,
+    text = text,
+    modifier = modifier.padding(start = 16.dp, top = 20.dp, bottom = 8.dp),
+    color = MaterialTheme.colorScheme.primary,
     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
 )
 
 @Composable
-internal fun Group(content: @Composable ColumnScope.() -> Unit) =
-    Column(Modifier.clip(RoundedCornerShape(28.dp)), Arrangement.spacedBy(2.dp), content = content)
+internal fun Group(content: @Composable ColumnScope.() -> Unit) = Column(
+    modifier = Modifier.clip(shape = RoundedCornerShape(size = 28.dp)),
+    verticalArrangement = Arrangement.spacedBy(2.dp),
+    content = content
+)
 
 @Composable
 internal fun Entry(
@@ -61,19 +76,19 @@ internal fun Entry(
     onClick: (() -> Unit)? = null
 ) = Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(4.dp)) {
     Row(
-        Modifier
+        modifier = Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .then(other = if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .heightIn(min = 72.dp)
             .padding(horizontal = 16.dp, vertical = 12.dp),
-        Arrangement.spacedBy(16.dp),
-        Alignment.CenterVertically
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         leading?.invoke()
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.titleMedium)
             Text(
-                summary,
+                text = summary,
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -82,35 +97,43 @@ internal fun Entry(
     }
 }
 
-/** A rounded-square icon holder, as in the rows of Pixel Settings. */
 @Composable
 internal fun Badge(icon: Int, container: Color, content: Color, size: Dp = 48.dp) = Box(
-    Modifier
+    modifier = Modifier
         .size(size)
-        .background(container, RoundedCornerShape(size * 0.33f)), Alignment.Center
+        .background(color = container, shape = RoundedCornerShape(size * 0.33f)),
+    contentAlignment = Alignment.Center
 ) {
-    Icon(painterResource(icon), null, Modifier.size(size * 0.5f), content)
+    Icon(
+        painter = painterResource(id = icon),
+        contentDescription = null,
+        modifier = Modifier.size(size * 0.5f),
+        tint = content
+    )
 }
 
 @Composable
 internal fun Chevron(tint: Color = MaterialTheme.colorScheme.onSurfaceVariant) = Icon(
-    painterResource(R.drawable.ic_back), null, Modifier
+    painter = painterResource(id = R.drawable.ic_back),
+    contentDescription = null,
+    Modifier
         .size(18.dp)
-        .rotate(180f), tint
+        .rotate(degrees = 180f),
+    tint
 )
 
 @Composable
 internal fun TabHeader(title: String, subtitle: String) = Column(
-    Modifier
+    modifier = Modifier
         .fillMaxWidth()
         .padding(start = 8.dp, top = 24.dp, bottom = 8.dp)
 ) {
     Text(
-        title,
+        text = title,
         style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.ExtraBold)
     )
     Text(
-        subtitle,
+        text = subtitle,
         style = MaterialTheme.typography.bodyLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -120,10 +143,14 @@ internal fun TabHeader(title: String, subtitle: String) = Column(
 internal fun SearchField(state: TextFieldState) {
     val c = MaterialTheme.colorScheme
     TextField(
-        state,
-        Modifier.fillMaxWidth(),
+        state = state,
+        modifier = Modifier.fillMaxWidth(),
         placeholder = { Text("Search your vault") },
-        leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
+        leadingIcon = {
+            Icon(
+                painter = painterResource(id = R.drawable.ic_search), contentDescription = null
+            )
+        },
         keyboardOptions = privateKeyboard,
         lineLimits = TextFieldLineLimits.SingleLine,
         shape = CircleShape,
@@ -139,8 +166,8 @@ internal fun SearchField(state: TextFieldState) {
 @Composable
 internal fun StarButton(on: Boolean, onClick: () -> Unit) = IconButton(onClick) {
     Icon(
-        painterResource(if (on) R.drawable.ic_star_filled else R.drawable.ic_star),
-        if (on) "Remove from favourites" else "Add to favourites",
+        painter = painterResource(id = if (on) R.drawable.ic_star_filled else R.drawable.ic_star),
+        contentDescription = if (on) "Remove from favourites" else "Add to favourites",
         tint = if (on) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
     )
 }
@@ -153,8 +180,11 @@ internal fun ItemRow(vm: VaultViewModel, item: Item, star: Boolean) {
         item.updated, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS
     ).toString().replaceFirstChar { it.lowercase() }
     Entry(
-        item.title,
-        listOfNotNull(item.kind.label, age, item.tags.ifBlank { null }).joinToString(" · "),
+        title = item.title,
+        summary = listOfNotNull(
+            item.kind.label,
+            age,
+            item.tags.ifBlank { null }).joinToString(" · "),
         leading = { Badge(item.kind.icon, container, content) },
         trailing = { if (star) StarButton(item.fav) { vm.toggleFavourite(item) } else Chevron() },
         onClick = {
@@ -170,10 +200,10 @@ internal fun ItemRow(vm: VaultViewModel, item: Item, star: Boolean) {
 
 @Composable
 internal fun EmptyNote(text: String) = Text(
-    text,
-    Modifier
+    text = text,
+    modifier = Modifier
         .fillMaxWidth()
-        .padding(24.dp),
-    MaterialTheme.colorScheme.onSurfaceVariant,
+        .padding(all = 24.dp),
+    color = MaterialTheme.colorScheme.onSurfaceVariant,
     style = MaterialTheme.typography.bodyLarge
 )
