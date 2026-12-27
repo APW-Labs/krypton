@@ -6,7 +6,7 @@
 
 |  |  |
 |---|---|
-| **What it adds** | A vault card with a live lock countdown, category tiles, recent items, search, an empty state and a full-screen Add flow |
+| **What it adds** | Four tabs (Home, Vault, Security, Settings), a status card with a wavy lock countdown, favourites, category pages, search and a full-screen Add flow |
 | **Written in** | Kotlin (Compose) |
 | **Builds on** | Fragment 1 |
 | **Checked by** | Manual checks on a device |
@@ -27,9 +27,9 @@ flowchart LR
 ## How it works
 
 1. **Unlock** opens the database with its own key, derived from the master key.
-2. **Vault card.** Shows the item total, a live countdown to auto-lock (it restarts whenever you touch the screen) and a stats row for auto-lock, fingerprint and screenshot protection.
-3. **Categories.** A wide Passwords tile and four more, each showing its count. Tapping one filters the list.
-4. **Recent.** The newest items first, with relative times. Search filters titles and tags as you type.
+2. **Home.** A status card that checks the vault (log verified, fingerprint, auto-lock) with a wavy countdown to auto-lock, two stat cards, recent items and search.
+3. **Vault.** A grid of the five categories with counts, plus All, Favourites and Recent views. Star an item to favourite it.
+4. **Security and Settings.** Security shows protection status, suggestions and recent security events; the full activity log asks you to confirm first. Settings groups every option with icons.
 5. **Add.** The + button opens a full-screen flow. Choose a category, fill in its own form, and watch cards and IDs preview as you type.
 6. **Lock** closes the database and wipes its key.
 
@@ -38,7 +38,10 @@ flowchart LR
 | File | Language | Job |
 |---|---|---|
 | `data/VaultIndex.kt` | Kotlin | Encrypted database: counts, search, add, delete |
-| `DashboardScreen.kt` | Compose | Vault card, tiles, recent list, empty state |
+| `MainShell.kt` | Compose | Bottom navigation and the four tabs |
+| `HomeTab.kt` · `VaultTab.kt` · `SecurityTab.kt` · `SettingsTab.kt` | Compose | One file per tab |
+| `CategoryPage.kt` | Compose | Items in one category |
+| `Shared.kt` | Compose | Shared rows, badges and headers |
 | `AddPage.kt` | Compose | Category picker and a tailored form for each category |
 | `ui/theme/CategoryColors.kt` | Kotlin | A colour pair per category, light and dark |
 | `VaultViewModel.kt` | Kotlin | Opens and closes the index, idle timer and countdown |

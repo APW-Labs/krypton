@@ -45,13 +45,21 @@ Three different things can open the master key (your password, the phone's hardw
 flowchart LR
     splash["Splash"] --> setup["Create vault"]
     splash --> unlock["Unlock"]
-    setup --> dash
-    unlock --> dash["Dashboard"]
-    dash --> add["Add item"]
-    dash --> item["Password, card, link, ID, document"]
-    dash --> settings["Settings"]
+    setup --> shell
+    unlock --> shell
+    subgraph shell["Main screen, bottom navigation"]
+        home["Home"]
+        vault["Vault"]
+        security["Security"]
+        settings["Settings"]
+    end
+    home --> add["Add item"]
+    vault --> add
+    vault --> cat["Category"]
+    home --> item["Password, card, link, ID, document"]
+    cat --> item
+    security --> activity["Activity log"]
     settings --> about["About"]
-    settings --> activity["Activity log"]
     item --> scan["Scanner"]
     add --> scan
 ```

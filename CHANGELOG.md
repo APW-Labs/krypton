@@ -19,6 +19,8 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Memory checks for native and Java memory
 - Pure-black dark theme and a dark style option
 - App icon with adaptive layers and a monochrome layer for themed icons
+- Bottom navigation with Home, Vault, Security and Settings tabs
+- Favourites, category pages and a brand colour scheme (wallpaper colours optional)
 
 ### Security
 - libsodium pinned to an exact commit
