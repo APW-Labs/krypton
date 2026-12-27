@@ -1,5 +1,4 @@
 @file:OptIn(
-    androidx.compose.material3.ExperimentalMaterial3Api::class,
     androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class,
     androidx.compose.foundation.layout.ExperimentalLayoutApi::class
 )
@@ -69,6 +68,7 @@ import org.apwlabs.krypton.data.Finding
 import org.apwlabs.krypton.data.Fix
 import org.apwlabs.krypton.data.Level
 import org.apwlabs.krypton.data.SecurityCheck
+import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
 fun HomeTab(vm: VaultViewModel) {
@@ -97,74 +97,93 @@ fun HomeTab(vm: VaultViewModel) {
 
     fun openActivity() = vm.requireAuth(always = true) { vm.page = Page.Activity }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize()) {
         LazyColumn(
-            Modifier
+            modifier = Modifier
                 .fillMaxSize()
                 .imePadding(),
-            contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 112.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 112.dp),
+            verticalArrangement = Arrangement.spacedBy(space = 8.dp)
         ) {
-            item { HomeHeader(vm) }
-            item { SearchField(search) }
+            item { HomeHeader(vm = vm) }
+            item { SearchField(state = search) }
 
             if (query.isEmpty()) {
                 item {
                     StatusCard(
-                        vm,
-                        findings,
-                        verdict
-                    ) { fix -> if (fix == Fix.Activity) openActivity() else vm.openTab(Tab.Settings) }
+                        vm = vm,
+                        findings = findings,
+                        verdict = verdict,
+                        onFix = { fix -> if (fix == Fix.Activity) openActivity() else vm.openTab(Tab.Settings) }
+                    )
                 }
                 item {
                     Row(
-                        Modifier
+                        modifier = Modifier
                             .fillMaxWidth()
                             .height(IntrinsicSize.Min),
-                        Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(space = 8.dp)
                     ) {
                         StatCard(
-                            "$total",
-                            if (total == 1) "encrypted item" else "encrypted items",
-                            RoundedCornerShape(28.dp, 12.dp, 12.dp, 28.dp),
-                            Modifier
+                            value = "$total",
+                            label = if (total == 1) "encrypted item" else "encrypted items",
+                            shape = RoundedCornerShape(
+                                topStart = 28.dp,
+                                topEnd = 12.dp,
+                                bottomEnd = 12.dp,
+                                bottomStart = 28.dp
+                            ),
+                            modifier = Modifier
                                 .weight(1f)
-                                .fillMaxHeight()
-                        ) { vm.openTab(Tab.Vault) }
+                                .fillMaxHeight(),
+                            onClick = { vm.openTab(Tab.Vault) }
+                        )
                         StatCard(
-                            "$today",
-                            if (today == 1) "event today" else "events today",
-                            RoundedCornerShape(12.dp, 28.dp, 28.dp, 12.dp),
-                            Modifier
+                            value = "$today",
+                            label = if (today == 1) "event today" else "events today",
+                            shape = RoundedCornerShape(
+                                topStart = 12.dp,
+                                topEnd = 28.dp,
+                                bottomEnd = 28.dp,
+                                bottomStart = 12.dp
+                            ),
+                            modifier = Modifier
                                 .weight(1f)
-                                .fillMaxHeight()
-                        ) { openActivity() }
+                                .fillMaxHeight(),
+                            onClick = { openActivity() }
+                        )
                     }
                 }
             }
 
             if (total == 0 && query.isEmpty()) {
-                item { EmptyState { vm.page = Page.Add } }
+                item { EmptyState(onAdd = { vm.page = Page.Add }) }
             } else {
                 val shown = if (query.isEmpty()) results.take(5) else results
                 item {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Header(if (query.isEmpty()) "Recent" else "Results", Modifier.weight(1f))
-                        if (query.isEmpty() && results.size > 5) TextButton({ vm.openTab(Tab.Vault) }) {
-                            Text(
-                                "See all"
-                            )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Header(
+                            text = if (query.isEmpty()) "Recent" else "Results",
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (query.isEmpty() && results.size > 5) {
+                            TextButton(onClick = { vm.openTab(Tab.Vault) }) {
+                                Text(text = "See all")
+                            }
                         }
                     }
                 }
-                if (shown.isEmpty()) item { EmptyNote("No matches") }
+                if (shown.isEmpty()) item { EmptyNote(text = "No matches") }
                 else item {
                     Group {
-                        shown.forEach {
-                            key(it.id) {
+                        shown.forEach { item ->
+                            key(item.id) {
                                 ItemRow(
-                                    vm,
-                                    it,
+                                    vm = vm,
+                                    item = item,
                                     star = false
                                 )
                             }
@@ -174,15 +193,21 @@ fun HomeTab(vm: VaultViewModel) {
             }
         }
         FloatingActionButton(
-            { vm.page = Page.Add },
-            Modifier
+            onClick = { vm.page = Page.Add },
+            modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(16.dp)
                 .size(72.dp),
             shape = RoundedCornerShape(24.dp),
             containerColor = c.tertiary,
             contentColor = c.onTertiary
-        ) { Icon(painterResource(R.drawable.ic_add), "Add item", Modifier.size(28.dp)) }
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_add),
+                contentDescription = "Add item",
+                modifier = Modifier.size(28.dp)
+            )
+        }
     }
 }
 
@@ -190,36 +215,46 @@ fun HomeTab(vm: VaultViewModel) {
 private fun HomeHeader(vm: VaultViewModel) {
     val c = MaterialTheme.colorScheme
     Row(
-        Modifier
+        modifier = Modifier
             .fillMaxWidth()
             .padding(top = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
-            Modifier
+            modifier = Modifier
                 .size(40.dp)
                 .clip(RoundedCornerShape(12.dp))
         ) {
-            Image(painterResource(R.drawable.ic_launcher_background), null, Modifier.fillMaxSize())
-            Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize())
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_background),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize()
+            )
+            Image(
+                painter = painterResource(R.drawable.ic_launcher_foreground),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize()
+            )
         }
-        Spacer(Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Text(
-            "Krypton",
-            Modifier.weight(1f),
+            text = "Krypton",
+            modifier = Modifier.weight(1f),
             style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.ExtraBold)
         )
         FilledIconButton(
-            vm::lock, Modifier.size(56.dp, 44.dp), shape = RoundedCornerShape(22.dp),
+            onClick = vm::lock,
+            modifier = Modifier.size(width = 56.dp, height = 44.dp),
+            shape = RoundedCornerShape(22.dp),
             colors = IconButtonDefaults.filledIconButtonColors(
                 containerColor = c.primary,
                 contentColor = c.onPrimary
             )
         ) {
             Icon(
-                painterResource(R.drawable.ic_lock_outline),
-                "Lock vault",
-                Modifier.size(18.dp, 22.dp)
+                painter = painterResource(R.drawable.ic_lock_outline),
+                contentDescription = "Lock vault",
+                modifier = Modifier.size(width = 18.dp, height = 22.dp)
             )
         }
     }
@@ -230,13 +265,13 @@ private fun rememberLockLeft(vm: VaultViewModel): Long {
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     LaunchedEffect(Unit) {
         while (true) {
-            now = SystemClock.elapsedRealtime(); delay(1000)
+            now = SystemClock.elapsedRealtime()
+            delay(1000.milliseconds)
         }
     }
     return ((vm.lockAt - now) / 1000).coerceAtLeast(0)
 }
 
-/** One flat colour that follows the state. The shape is asymmetric on purpose, as in Material 3 Expressive. */
 @Composable
 private fun StatusCard(
     vm: VaultViewModel,
@@ -264,86 +299,99 @@ private fun StatusCard(
         findings.isNotEmpty() -> "${findings.size} suggestions"
         else -> "Vault is secure"
     }
-    val left = rememberLockLeft(vm)
+    val left = rememberLockLeft(vm = vm)
     val total = vm.settings[Pref.AutoLock].coerceAtLeast(1)
     val fraction by animateFloatAsState(
-        (left.toFloat() / total).coerceIn(0f, 1f),
-        tween(900, easing = LinearEasing),
+        targetValue = (left.toFloat() / total).coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 900, easing = LinearEasing),
         label = "lock"
     )
 
     Surface(
-        shape = RoundedCornerShape(28.dp, 28.dp, 56.dp, 16.dp),
+        shape = RoundedCornerShape(
+            topStart = 28.dp,
+            topEnd = 28.dp,
+            bottomEnd = 56.dp,
+            bottomStart = 16.dp
+        ),
         color = container,
         contentColor = ink
     ) {
-        Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(
+            modifier = Modifier.padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(space = 16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Text(
-                    title,
-                    Modifier.weight(1f),
+                    text = title,
+                    modifier = Modifier.weight(1f),
                     style = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.ExtraBold)
                 )
                 Box(
-                    Modifier
+                    modifier = Modifier
                         .size(88.dp)
-                        .background(badge, MaterialShapes.Cookie12Sided.toShape()),
-                    Alignment.Center
+                        .background(color = badge, shape = MaterialShapes.Cookie12Sided.toShape()),
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        painterResource(if (findings.isEmpty()) R.drawable.ic_check else R.drawable.ic_alert),
-                        null,
-                        Modifier.size(40.dp),
-                        onBadge
+                        painter = painterResource(if (findings.isEmpty()) R.drawable.ic_check else R.drawable.ic_alert),
+                        contentDescription = null,
+                        modifier = Modifier.size(40.dp),
+                        tint = onBadge
                     )
                 }
             }
             Row(
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(space = 16.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 LinearWavyProgressIndicator(
-                    { fraction },
-                    Modifier.weight(1f),
+                    progress = { fraction },
+                    modifier = Modifier.weight(1f),
                     color = badge,
                     trackColor = ink.copy(alpha = 0.25f)
                 )
                 Text(
-                    "Locks in ${left / 60}:${(left % 60).toString().padStart(2, '0')}",
+                    text = "Locks in ${left / 60}:${(left % 60).toString().padStart(2, '0')}",
                     style = MaterialTheme.typography.labelLarge
                 )
             }
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(space = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(space = 8.dp)
             ) {
-                Pill(if (vm.biometricOn) "Fingerprint on" else "Fingerprint off", ink)
-                Pill("No screenshots", ink)
+                Pill(text = if (vm.biometricOn) "Fingerprint on" else "Fingerprint off", ink = ink)
+                Pill(text = "No screenshots", ink = ink)
                 Pill(
-                    when (verdict) {
+                    text = when (verdict) {
                         AuditLog.Verdict.Intact -> "Log verified"; null -> "Log unchecked"; else -> "Log needs attention"
-                    }, ink
+                    },
+                    ink = ink
                 )
             }
             findings.forEach { f ->
                 Row(
-                    Modifier
+                    modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(16.dp))
                         .background(Color.Black.copy(alpha = 0.18f))
                         .clickable { onFix(f.fix) }
                         .padding(horizontal = 16.dp, vertical = 12.dp),
-                    Arrangement.spacedBy(12.dp), Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(space = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(f.title, style = MaterialTheme.typography.titleSmall)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = f.title, style = MaterialTheme.typography.titleSmall)
                         Text(
-                            f.detail,
+                            text = f.detail,
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.alpha(0.8f)
                         )
                     }
-                    Chevron(ink)
+                    Chevron(tint = ink)
                 }
             }
         }
@@ -358,8 +406,8 @@ private fun Pill(text: String, ink: Color) =
         contentColor = ink
     ) {
         Text(
-            text,
-            Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            text = text,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
             style = MaterialTheme.typography.labelLarge
         )
     }
@@ -373,14 +421,21 @@ private fun StatCard(
     onClick: () -> Unit
 ) {
     val c = MaterialTheme.colorScheme
-    Surface(onClick, modifier, shape = shape, color = c.surfaceContainerHigh) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Surface(onClick = onClick, modifier = modifier, shape = shape, color = c.surfaceContainerHigh) {
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(space = 2.dp)
+        ) {
             Text(
-                value,
+                text = value,
                 style = MaterialTheme.typography.displayMedium.copy(fontWeight = FontWeight.ExtraBold),
                 color = c.tertiary
             )
-            Text(label, style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant)
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = c.onSurfaceVariant
+            )
         }
     }
 }
@@ -389,39 +444,42 @@ private fun StatCard(
 private fun EmptyState(onAdd: () -> Unit) {
     val c = MaterialTheme.colorScheme
     Column(
-        Modifier
+        modifier = Modifier
             .fillMaxWidth()
             .padding(top = 32.dp, bottom = 24.dp),
-        Arrangement.spacedBy(12.dp),
-        Alignment.CenterHorizontally
+        verticalArrangement = Arrangement.spacedBy(space = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            Modifier
+            modifier = Modifier
                 .size(110.dp)
-                .background(c.secondaryContainer, MaterialShapes.Cookie12Sided.toShape()),
-            Alignment.Center
+                .background(
+                    color = c.secondaryContainer,
+                    shape = MaterialShapes.Cookie12Sided.toShape()
+                ),
+            contentAlignment = Alignment.Center
         ) {
             Icon(
-                painterResource(R.drawable.ic_add),
-                null,
-                Modifier.size(32.dp),
-                c.onSecondaryContainer
+                painter = painterResource(R.drawable.ic_add),
+                contentDescription = null,
+                modifier = Modifier.size(32.dp),
+                tint = c.onSecondaryContainer
             )
         }
-        Spacer(Modifier.height(12.dp))
-        Text("Your vault is empty", style = MaterialTheme.typography.headlineMedium)
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(text = "Your vault is empty", style = MaterialTheme.typography.headlineMedium)
         Text(
-            "Add passwords, cards, IDs, links and documents. Everything stays encrypted on this phone.",
-            Modifier.padding(horizontal = 16.dp),
-            c.onSurfaceVariant,
+            text = "Add passwords, cards, IDs, links and documents. Everything stays encrypted on this phone.",
+            modifier = Modifier.padding(horizontal = 16.dp),
+            color = c.onSurfaceVariant,
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyLarge
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(8.dp))
         Button(
-            onAdd,
-            Modifier.height(56.dp),
+            onClick = onAdd,
+            modifier = Modifier.height(56.dp),
             shapes = ButtonDefaults.shapes()
-        ) { Text("Add your first item") }
+        ) { Text(text = "Add your first item") }
     }
 }
