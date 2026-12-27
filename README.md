@@ -57,7 +57,7 @@ One master key, locked by your password and by the phone's secure hardware. Ever
 ## Getting started
 
 ```bash
-git clone <your repository>
+git clone https://github.com/APW-Labs/krypton
 cd Krypton
 ./gradlew installDebug
 ```
