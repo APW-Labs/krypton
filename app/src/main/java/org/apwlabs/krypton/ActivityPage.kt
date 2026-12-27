@@ -76,7 +76,7 @@ fun ActivityPage(vm: VaultViewModel) {
             title = { Text("Activity") }, expandedHeight = 128.dp, scrollBehavior = scroll,
             navigationIcon = {
                 IconButton(onClick = {
-                    vm.page = Page.Settings
+                    vm.page = Page.Home
                 }) { Icon(painterResource(id = R.drawable.ic_back), contentDescription = "Back") }
             },
             actions = {
