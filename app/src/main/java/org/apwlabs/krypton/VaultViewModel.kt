@@ -12,6 +12,7 @@ import android.os.PersistableBundle
 import android.os.SystemClock
 import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -56,9 +57,13 @@ enum class Screen {
     Unlocked, Locked, Setup
 }
 
+//enum class Tab {
+//    Home, Vault, Security, Settings
+//}
+
 sealed interface Page {
     data object Home : Page
-    data object Settings : Page
+//    data object Settings : Page
     data object About : Page
     data object Activity : Page
     data object Add : Page
@@ -68,6 +73,7 @@ sealed interface Page {
     data class Card(val item: Item) : Page
     data class Document(val item: Item) : Page
     data class Id(val item: Item) : Page
+    data class Category(val kind: Kind): Page
 }
 
 class VaultViewModel(
@@ -107,6 +113,10 @@ class VaultViewModel(
 
     private var lastLogged = ""
     private var lastLoggedAt = 0L
+
+    var tab by mutableStateOf(Tab.Home)
+    var dataVersion by mutableIntStateOf(0)
+        private set
 
     private fun kindKey(kind: Kind): ByteArray? = try {
         master?.derive("krypton/kind/${kind.ordinal}")
@@ -333,6 +343,7 @@ class VaultViewModel(
         if (screen == Screen.Unlocked) {
             screen = Screen.Locked
         }
+        tab = Tab.Home
     }
 
     fun biometricCipher(enroll: Boolean): Cipher? = try {
@@ -420,6 +431,7 @@ class VaultViewModel(
         DocFiles.delete(getApplication(), id)
         index?.delete(id)
         page = Page.Home
+        dataVersion++
     }
 
     fun saveLink(title: String, tags: String, address: String, notes: String): String? {
@@ -746,6 +758,16 @@ class VaultViewModel(
         val removed = audit.clearAll()
         runCatching { audit.append(AuditEvent.LogCleared) }
         return removed
+    }
+
+    fun openTab(target: Tab) {
+        tab = target
+        page = Page.Home
+    }
+
+    fun toggleFavourite(item: Item) {
+        index?.setFavourite(item.id, !item.fav)
+        dataVersion++
     }
 
     override fun onCleared() = lock()
