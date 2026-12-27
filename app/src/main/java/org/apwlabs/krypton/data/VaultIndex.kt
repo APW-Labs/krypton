@@ -16,7 +16,8 @@ data class Item(
     val title: String,
     val tags: String,
     val created: Long = 0L,
-    val updated: Long = 0L
+    val updated: Long = 0L,
+    val fav: Boolean = false
 )
 
 class VaultIndex(context: Context, master: SecureKey) : AutoCloseable {
@@ -38,6 +39,10 @@ class VaultIndex(context: Context, master: SecureKey) : AutoCloseable {
             db.execSQL("ALTER TABLE items ADD COLUMN created INTEGER NOT NULL DEFAULT 0")
         } catch (e: Exception) {
         }
+        try {
+            db.execSQL("ALTER TABLE items ADD COLUMN fav INTEGER NOT NULL DEFAULT 0")
+        } catch (e: Exception) {
+        }
     }
 
     fun counts(): Map<Kind, Int> =
@@ -45,21 +50,24 @@ class VaultIndex(context: Context, master: SecureKey) : AutoCloseable {
             buildMap { while (c.moveToNext()) put(Kind.entries[c.getInt(0)], c.getInt(1)) }
         }
 
-    fun search(query: String, kind: Kind?): List<Item> = db.rawQuery(
-        "SELECT id, kind, title, tags, created, updated FROM items WHERE (?1 = '' OR instr(lower(title || ' ' || tags), lower(?1)) > 0) " + "AND (?2 = '' OR kind = CAST(?2 AS INTEGER)) ORDER BY updated DESC LIMIT 100",
-        arrayOf(query, kind?.ordinal?.toString() ?: "")
-    ).use { c ->
-        buildList {
-            while (c.moveToNext()) add(
-                Item(
-                    c.getLong(0),
-                    Kind.entries[c.getInt(1)],
-                    c.getString(2),
-                    c.getString(3),
-                    c.getLong(4),
-                    c.getLong(5)
+    fun search(query: String, kind: Kind?, onlyFavourites: Boolean = false): List<Item> {
+        return db.rawQuery(
+            "SELECT id, kind, title, tags, created, updated, fav FROM items " + "WHERE (?1 = '' OR instr(lower(title || ' ' || tags), lower(?1)) > 0) " + "AND (?2 = '' OR kind = CAST(?2 AS INTEGER)) AND (?3 = '0' OR fav = 1) ORDER BY updated DESC LIMIT 100",
+            arrayOf(query, kind?.ordinal?.toString() ?: "", if (onlyFavourites) "1" else "0")
+        ).use { c ->
+            buildList {
+                while (c.moveToNext()) add(
+                    Item(
+                        c.getLong(0),
+                        Kind.entries[c.getInt(1)],
+                        c.getString(2),
+                        c.getString(3),
+                        c.getLong(4),
+                        c.getLong(5),
+                        c.getInt(6) == 1
+                    )
                 )
-            )
+            }
         }
     }
 
@@ -167,4 +175,8 @@ class VaultIndex(context: Context, master: SecureKey) : AutoCloseable {
     fun titleOf(id: Long): String? =
         db.rawQuery("SELECT title FROM items WHERE id = ?", arrayOf(id.toString()))
             .use { if (it.moveToFirst()) it.getString(0) else null }
+
+    fun setFavourite(id: Long, on: Boolean) {
+        db.execSQL("UPDATE items SET fav = ? WHERE id = ?", arrayOf<Any>(if (on) 1 else 0, id))
+    }
 }
