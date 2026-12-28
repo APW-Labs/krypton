@@ -1,5 +1,10 @@
 package org.apwlabs.krypton
 
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import android.view.autofill.AutofillManager
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -25,9 +30,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 
 private fun seconds(vararg v: Int) =
     v.map { it to if (it < 60) "$it seconds" else if (it == 60) "1 minute" else "${it / 60} minutes" }
@@ -39,6 +48,11 @@ fun SettingsTab(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
     val s = vm.settings
     var confirmWipe by remember { mutableStateOf(false) }
     var wiped by remember { mutableStateOf<Int?>(null) }
+    val context = LocalContext.current
+    var autofillEnabled by remember { mutableStateOf(autofillOn(context)) }
+    var confirmIndex by remember { mutableStateOf(false) }
+    var prepared by remember { mutableStateOf<Int?>(null) }
+    LifecycleEventEffect(event = Lifecycle.Event.ON_RESUME) { autofillEnabled = autofillOn(context) }
 
     @Composable
     fun Flag(icon: Int, title: String, summary: String, pref: Pref) =
@@ -170,6 +184,57 @@ fun SettingsTab(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
             }
         }
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            item {
+                Header(text = "Autofill")
+                Group {
+                    SettingRow(
+                        icon = R.drawable.ic_key,
+                        title = "Autofill service",
+                        summary = if (autofillEnabled) "On. Krypton fills logins in other apps." else "Off. Tap to turn on.",
+                        trailing = {
+                            if (autofillEnabled) {
+                                Icon(
+                                    painter = painterResource(id = R.drawable.ic_check),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(size = 24.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            } else {
+                                Chevron()
+                            }
+                        },
+                        onClick = if (autofillEnabled) {
+                            null
+                        } else {
+                            {
+                                vm.expectLeave()
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE,
+                                        "package:${context.packageName}".toUri()
+                                    )
+                                )
+                            }
+                        }
+                    )
+                    Flag(
+                        icon = R.drawable.ic_add,
+                        title = "Offer to save passwords",
+                        summary = "Ask after you sign in to a new site",
+                        pref = Pref.AutofillSave
+                    )
+                    SettingRow(
+                        icon = R.drawable.ic_open,
+                        title = "Prepare existing passwords",
+                        summary = "Lets autofill find passwords saved before this feature",
+                        trailing = { Chevron() },
+                        onClick = { confirmIndex = true }
+                    )
+                }
+            }
+        }
+
         item {
             Header(text = "Password generator")
             Group {
@@ -270,6 +335,44 @@ fun SettingsTab(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
             dismissButton = {
                 TextButton(onClick = { confirmWipe = false }) {
                     Text(text = "Cancel")
+                }
+            }
+        )
+    }
+
+    if (confirmIndex) {
+        AlertDialog(
+            onDismissRequest = { confirmIndex = false },
+            title = { Text(text = "Prepare passwords?") },
+            text = { Text(text = "Krypton will read the website of each saved password once, so autofill can find it. Passwords stay encrypted.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmIndex = false
+                        vm.requireAuth(always = true) {
+                            prepared = vm.indexWebsites()
+                        }
+                    }
+                ) {
+                    Text(text = "Continue")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmIndex = false }) {
+                    Text(text = "Cancel")
+                }
+            }
+        )
+    }
+
+    prepared?.let { count ->
+        AlertDialog(
+            onDismissRequest = { prepared = null },
+            title = { Text(text = "Done") },
+            text = { Text(text = if (count == 1) "1 password is ready for autofill" else "$count passwords are ready for autofill") },
+            confirmButton = {
+                TextButton(onClick = { prepared = null }) {
+                    Text(text = "OK")
                 }
             }
         )
@@ -395,5 +498,13 @@ private fun ChoiceRow(
                 }
             }
         )
+    }
+}
+
+private fun autofillOn(c: Context): Boolean {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        c.getSystemService(AutofillManager::class.java)?.hasEnabledAutofillServices() == true
+    } else {
+        false
     }
 }
