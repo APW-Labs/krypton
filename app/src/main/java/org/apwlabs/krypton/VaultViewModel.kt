@@ -26,6 +26,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.apwlabs.krypton.autofill.HostMatch
 import org.apwlabs.krypton.crypto.CardRules
 import org.apwlabs.krypton.crypto.DocCrypto
 import org.apwlabs.krypton.crypto.IdRules
@@ -63,7 +64,8 @@ enum class Screen {
 
 sealed interface Page {
     data object Home : Page
-//    data object Settings : Page
+
+    //    data object Settings : Page
     data object About : Page
     data object Activity : Page
     data object Add : Page
@@ -73,7 +75,7 @@ sealed interface Page {
     data class Card(val item: Item) : Page
     data class Document(val item: Item) : Page
     data class Id(val item: Item) : Page
-    data class Category(val kind: Kind): Page
+    data class Category(val kind: Kind) : Page
 }
 
 class VaultViewModel(
@@ -385,11 +387,13 @@ class VaultViewModel(
 
     fun savePassword(title: String, tags: String, entry: Credentials) {
         val plain = entry.pack()
+        val host = HostMatch.normalize(entry.website.decodeToString())
         try {
             if (master == null) return
-            index?.addWithSecret(Kind.Password, title, tags) { id ->
-                withKey(Kind.Password) { ItemCrypto.encrypt(it, Kind.Password.ordinal, id, plain) }
-                    ?: error("The vault is locked")
+            index?.addWithSecret(Kind.Password, title, tags, host) { id ->
+                withKey(Kind.Password) {
+                    ItemCrypto.encrypt(it, Kind.Password.ordinal, id, plain)
+                } ?: error("The vault is locked")
             }
         } finally {
             plain.fill(0)
@@ -694,8 +698,7 @@ class VaultViewModel(
         if (clean["name"].isNullOrEmpty()) return "Enter the name on the document"
         val number = clean["number"] ?: return "Enter the document number"
         if (IdRules.blocking(type) && !IdRules.valid(
-                type,
-                number
+                type, number
             )
         ) return "That ${type.label.lowercase()} number doesn't look right"
         clean["number"] = IdRules.normalize(number)
@@ -763,6 +766,28 @@ class VaultViewModel(
     fun openTab(target: Tab) {
         tab = target
         page = Page.Home
+    }
+
+    fun indexWebsites(): Int {
+        val idx = index ?: return 0
+        var found = 0
+        withKey(Kind.Password) { key ->
+            idx.idsOf(Kind.Password).forEach { id ->
+                val blob = idx.secret(id) ?: return@forEach
+                val plain = ItemCrypto.decrypt(key, Kind.Password.ordinal, id, blob)
+                val creds = try {
+                    Credentials.unpack(plain)
+                } finally {
+                    plain.fill(0)
+                }
+                val host = HostMatch.normalize(creds.website.decodeToString())
+                creds.wipe()
+                if (host != null) {
+                    idx.setHost(id, host); found++
+                }
+            }
+        }
+        return found
     }
 
     fun toggleFavourite(item: Item) {
