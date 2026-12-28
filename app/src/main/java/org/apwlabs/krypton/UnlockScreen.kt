@@ -44,7 +44,11 @@ import java.util.Calendar
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
-fun UnlockScreen(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
+fun UnlockScreen(
+    vm: VaultViewModel,
+    biometric: (Boolean) -> Unit,
+    context: String? = null
+) {
     val c = MaterialTheme.colorScheme
     val pw = remember { TextFieldState() }
     var visible by remember { mutableStateOf(false) }
@@ -108,9 +112,8 @@ fun UnlockScreen(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                 Text(text = greeting, style = MaterialTheme.typography.headlineLarge)
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Enter your master password to open your vault.",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = c.onSurfaceVariant
+                    if (context != null) "Unlock to $context." else "Enter your master password to open your vault.",
+                    style = MaterialTheme.typography.bodyLarge, color = c.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(32.dp))
                 SecretField(
