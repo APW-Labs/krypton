@@ -67,20 +67,22 @@ class MainActivity : FragmentActivity() {
         super.onStop()
     }
 
-    private fun biometric(enroll: Boolean) {
-        val cipher = vm.biometricCipher(enroll) ?: return
-        val callback = object : BiometricPrompt.AuthenticationCallback() {
-            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                result.cryptoObject?.cipher?.let { vm.onBiometric(it, enroll) }
-            }
-        }
-        val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(if (enroll) "Turn on biometric unlock" else "Unlock vault")
-            .setAllowedAuthenticators(BIOMETRIC_STRONG).setNegativeButtonText("Cancel").build()
-        BiometricPrompt(this, ContextCompat.getMainExecutor(this), callback).authenticate(
-            info, BiometricPrompt.CryptoObject(cipher)
-        )
-    }
+//    private fun biometric(enroll: Boolean) {
+//        val cipher = vm.biometricCipher(enroll) ?: return
+//        val callback = object : BiometricPrompt.AuthenticationCallback() {
+//            override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+//                result.cryptoObject?.cipher?.let { vm.onBiometric(it, enroll) }
+//            }
+//        }
+//        val info = BiometricPrompt.PromptInfo.Builder()
+//            .setTitle(if (enroll) "Turn on biometric unlock" else "Unlock vault")
+//            .setAllowedAuthenticators(BIOMETRIC_STRONG).setNegativeButtonText("Cancel").build()
+//        BiometricPrompt(this, ContextCompat.getMainExecutor(this), callback).authenticate(
+//            info, BiometricPrompt.CryptoObject(cipher)
+//        )
+//    }
+
+    private fun biometric(enroll: Boolean) = promptBiometric(vm, enroll)
 
     private fun reauth() {
         val cipher = vm.reauthCipher() ?: run { vm.authFallback = true; return }
