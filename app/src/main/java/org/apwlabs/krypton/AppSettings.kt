@@ -13,7 +13,8 @@ enum class Pref(
     ClipboardSeconds(30), ReauthSeconds(60), LinkAuth(0), LinkOpenMode(0), StoreCVV(0), CardAuthAlways(
         1
     ),
-    ViewerSeconds(60), ScanAuto(1), ScanFilter(1), AuditDays(90), DarkStyle(0), AutoBiometric(1)
+    ViewerSeconds(60), ScanAuto(1), ScanFilter(1), AuditDays(90), DarkStyle(0), AutoBiometric(1),
+    AutofillSave(1)
 }
 
 class AppSettings(context: Context) {
