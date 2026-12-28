@@ -15,6 +15,7 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Encrypted documents with a secure zoomable viewer
 - Document scanner with automatic corner detection, adjustable corners and three looks
 - Activity log that detects tampering and rollback
+- Autofill service that fills and saves logins in other apps, with strict domain matching
 - Master key held in guarded native memory
 - Memory checks for native and Java memory
 - Pure-black dark theme and a dark style option

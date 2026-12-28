@@ -23,6 +23,7 @@ Everything about how Krypton is built, written so you can understand each piece 
 | 6 | [Scanner](fragment-6/README.md) | Automatic corner detection, steady-hold capture, adjustable corners, three looks, and saving straight to IDs or documents | Done |
 | 7 | [Activity log](fragment-7/README.md) | A chained, encrypted log of views, copies, link opens, deletions and failed unlocks, with a verdict banner, filters, retention and clearing | Done |
 | 8 | [Crypto module and memory hardening](fragment-8/README.md) | `SecureKey` in C++, per-category key derivation, memory tests and a Java heap check | Done |
+| 9 | [Autofill](fragment-9/README.md) | An autofill service that fills and saves logins in other apps, with a fresh unlock for every fill | Done |
 
 ## Tools
 

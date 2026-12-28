@@ -22,6 +22,17 @@
 > - A forgotten master password, which can't be recovered
 > - Someone who knows your master password and has the phone
 
+## Autofill
+
+| Threat | Protection |
+|---|---|
+| A phishing site or app asking for a login | Only the domain the browser reports is used, matched on label boundaries. `evil-example.com` never matches `example.com`, and plain `http` is never filled |
+| Someone using your unlocked phone to fill logins | Every fill asks you to unlock again, and the vault locks straight after |
+| A password captured when saving | It is sealed with the phone's hardware key, lasts at most ten minutes, and needs your unlock and confirmation to enter the vault |
+
+> [!NOTE]
+> An autofill service can see the structure of screens where it is turned on. That is how autofill works. Krypton's service reads only field types and addresses, and stores nothing except a password you have just submitted and may choose to save.
+
 ## Where secrets live
 
 | Secret | On disk | In memory |

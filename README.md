@@ -27,6 +27,7 @@ Most vault apps decrypt everything when you unlock. Krypton doesn't. Titles are 
 | **Links** | Address safety rules, domain confirmation, private browser tabs |
 | **Documents** | Chunked file encryption and a screenshot-proof viewer |
 | **Scanner** | Automatic corner detection, adjustable corners, three looks, saved straight into the vault |
+| **Autofill** | Fills and saves logins in other apps. Every fill asks you to unlock again |
 | **Navigation** | Home, Vault, Security and Settings tabs; favourites; wallpaper colours optional |
 | **Activity log** | A tamper-evident record of what was viewed, copied or changed |
 | **Protection** | Locks when you leave, hides everything from screenshots and recents, no internet permission |

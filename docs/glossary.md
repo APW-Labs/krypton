@@ -6,6 +6,7 @@
 | **AES-GCM** | A widely used encryption mode that also detects any change to the data. |
 | **Anchor** | A copy of the newest log entry's number kept in a separate file, so cutting off or rolling back the log is noticed. |
 | **Argon2id** | A deliberately slow, memory-hungry way to turn a password into a key, making guessing expensive. |
+| **Autofill service** | An Android component that offers to fill login forms in other apps and to save new logins. The user picks one in system settings. |
 | **Chunk** | A 64 KiB piece of a file, encrypted and checked on its own. |
 | **Data key** | A random key used for one item or file, itself locked by a category key. |
 | **Derive** | Make a new key from a key and a label. Different labels give unrelated keys. |
