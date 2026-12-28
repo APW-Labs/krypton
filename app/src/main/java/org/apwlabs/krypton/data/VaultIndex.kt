@@ -3,6 +3,7 @@ package org.apwlabs.krypton.data
 import android.content.ContentValues
 import android.content.Context
 import net.zetetic.database.sqlcipher.SQLiteDatabase
+import org.apwlabs.krypton.autofill.HostMatch
 import org.apwlabs.krypton.crypto.SecureKey
 import java.io.File
 
@@ -43,6 +44,10 @@ class VaultIndex(context: Context, master: SecureKey) : AutoCloseable {
             db.execSQL("ALTER TABLE items ADD COLUMN fav INTEGER NOT NULL DEFAULT 0")
         } catch (e: Exception) {
         }
+        try {
+            db.execSQL("ALTER TABLE items ADD COLUMN host TEXT")
+        } catch (e: Exception) {
+        }
     }
 
     fun counts(): Map<Kind, Int> =
@@ -71,7 +76,7 @@ class VaultIndex(context: Context, master: SecureKey) : AutoCloseable {
         }
     }
 
-    fun add(kind: Kind, title: String, tags: String): Long {
+    fun add(kind: Kind, title: String, tags: String, host: String? = null): Long {
         val now = System.currentTimeMillis()
         return db.insertOrThrow("items", null, ContentValues().apply {
             put("kind", kind.ordinal)
@@ -79,14 +84,19 @@ class VaultIndex(context: Context, master: SecureKey) : AutoCloseable {
             put("tags", tags)
             put("created", now)
             put("updated", now)
+            if (host != null) {
+                put("host", host)
+            }
         })
     }
 
-    fun addWithSecret(kind: Kind, title: String, tags: String, seal: (Long) -> ByteArray): Long {
+    fun addWithSecret(
+        kind: Kind, title: String, tags: String, host: String? = null, seal: (Long) -> ByteArray
+    ): Long {
         var id = 0L
         db.beginTransaction()
         try {
-            id = add(kind, title, tags)
+            id = add(kind, title, tags, host)
             db.insertOrThrow("secrets", null, ContentValues().apply {
                 put("item_id", id)
                 put("blob", seal(id))
@@ -178,5 +188,30 @@ class VaultIndex(context: Context, master: SecureKey) : AutoCloseable {
 
     fun setFavourite(id: Long, on: Boolean) {
         db.execSQL("UPDATE items SET fav = ? WHERE id = ?", arrayOf<Any>(if (on) 1 else 0, id))
+    }
+
+    fun matching(requestHost: String): List<Item> = db.rawQuery(
+        "SELECT id, kind, title, tags, created, updated, fav, host FROM items WHERE kind = ? AND host IS NOT NULL ORDER BY updated DESC",
+        arrayOf(Kind.Password.ordinal.toString())
+    ).use { c ->
+        buildList {
+            while (c.moveToNext()) if (HostMatch.matches(requestHost, c.getString(7))) {
+                add(
+                    Item(
+                        id = c.getLong(0),
+                        kind = Kind.entries[c.getInt(1)],
+                        title = c.getString(2),
+                        tags = c.getString(3),
+                        created = c.getLong(4),
+                        updated = c.getLong(5),
+                        fav = c.getInt(6) == 1
+                    )
+                )
+            }
+        }
+    }
+
+    fun setHost(id: Long, host: String) {
+        db.execSQL("UPDATE items SET host = ? WHERE id = ?", arrayOf<Any>(host, id))
     }
 }
