@@ -474,7 +474,11 @@ private fun AddForm(vm: VaultViewModel, kind: Kind, onBack: () -> Unit) {
                     TextButton(onClick = {
                         generating = true
                     }) { Text(text = "Generate a strong password") }
-                    Field(state = website, label = "Website")
+                    Field(
+                        state = website,
+                        label = "Website or app",
+                        hint = "For autofill, use example.com or android:com.example.app"
+                    )
                     Field(state = notes, label = "Notes", multiline = true)
                 }
 
