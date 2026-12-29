@@ -11,6 +11,7 @@ import android.os.Build
 import android.os.PersistableBundle
 import android.os.SystemClock
 import android.provider.OpenableColumns
+import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -45,6 +46,7 @@ import org.apwlabs.krypton.data.Kind
 import org.apwlabs.krypton.data.LinkSecret
 import org.apwlabs.krypton.data.LockedJournal
 import org.apwlabs.krypton.data.VaultIndex
+import org.apwlabs.krypton.share.ShareQueue
 import java.io.ByteArrayInputStream
 import java.io.FileInputStream
 import java.io.IOException
@@ -327,6 +329,13 @@ class VaultViewModel(
         }
         index = opened
         master = secure
+        runCatching {
+            val added = ShareQueue.process(getApplication<Application>()) { saveLink(it.title, "shared", it.url, it.notes) == null }
+            if (added > 0) {
+                dataVersion++
+                Toast.makeText(getApplication<Application>(), if (added == 1) "1 shared link added" else "$added shared links added", Toast.LENGTH_SHORT).show()
+            }
+        }
         screen = Screen.Unlocked
         authedAt = SystemClock.elapsedRealtime()
         touch()
