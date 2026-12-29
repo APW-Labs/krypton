@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
-  
-</PreferenceScreen>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <share-target android:targetClass="org.apwlabs.krypton.share.ShareReceiverActivity">
+        <data android:mimeType="text/plain" />
+        <category android:name="org.apwlabs.krypton.category.SHARE_LINK" />
+    </share-target>
+</shortcuts>
