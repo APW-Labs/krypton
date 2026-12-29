@@ -52,7 +52,9 @@ fun SettingsTab(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
     var autofillEnabled by remember { mutableStateOf(autofillOn(context)) }
     var confirmIndex by remember { mutableStateOf(false) }
     var prepared by remember { mutableStateOf<Int?>(null) }
-    LifecycleEventEffect(event = Lifecycle.Event.ON_RESUME) { autofillEnabled = autofillOn(context) }
+    LifecycleEventEffect(event = Lifecycle.Event.ON_RESUME) {
+        autofillEnabled = autofillOn(context)
+    }
 
     @Composable
     fun Flag(icon: Int, title: String, summary: String, pref: Pref) =
@@ -232,6 +234,23 @@ fun SettingsTab(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                         onClick = { confirmIndex = true }
                     )
                 }
+            }
+        }
+
+        item {
+            Header(text = "Sharing")
+            Group {
+                InfoRow(
+                    icon = R.drawable.ic_link,
+                    title = "Share to Krypton",
+                    summary = "Share any link from another app and choose Krypton"
+                )
+                Flag(
+                    icon = R.drawable.ic_open,
+                    title = "Quick save shared links",
+                    summary = "Skip unlocking. Links wait, sealed by your phone's key, and are added next time you open Krypton.",
+                    pref = Pref.ShareQuickSave
+                )
             }
         }
 
