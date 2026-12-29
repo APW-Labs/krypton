@@ -14,7 +14,7 @@ enum class Pref(
         1
     ),
     ViewerSeconds(60), ScanAuto(1), ScanFilter(1), AuditDays(90), DarkStyle(0), AutoBiometric(1),
-    AutofillSave(1)
+    AutofillSave(1), ShareQuickSave(0)
 }
 
 class AppSettings(context: Context) {
