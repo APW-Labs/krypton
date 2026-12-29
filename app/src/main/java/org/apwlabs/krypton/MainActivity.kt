@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
+import org.apwlabs.krypton.share.ShareShortcut
 import org.apwlabs.krypton.ui.splash.SplashScreen
 import org.apwlabs.krypton.ui.theme.KryptonTheme
 
@@ -31,6 +32,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(state: Bundle?) {
         installSplashScreen()
         super.onCreate(state)
+        ShareShortcut.publish(applicationContext)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (Build.VERSION.SDK_INT >= 31) window.setHideOverlayWindows(true)
         window.decorView.filterTouchesWhenObscured = true
