@@ -1,6 +1,56 @@
 <resources>
+    <!-- Application & Launcher Names -->
     <string name="app_name">Krypton</string>
+    <string name="app_subtitle">Your private vault</string>
     <string name="calculator_name">Calculator</string>
     <string name="notes_name">Notes</string>
     <string name="tile_name">Quick open</string>
+
+    <!-- Navigation Tabs -->
+    <string name="tab_home">Home</string>
+    <string name="tab_vault">Vault</string>
+    <string name="tab_security">Security</string>
+    <string name="tab_settings">Settings</string>
+
+    <!-- Common Actions & Buttons -->
+    <string name="action_save_to_vault">Save to vault</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_remove">Remove</string>
+    <string name="action_ok">OK</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_close">Close</string>
+    <string name="action_back">Back</string>
+    <string name="action_add_item">Add item</string>
+    <string name="action_see_all">See all</string>
+
+    <!-- Settings Sections -->
+    <string name="settings_subtitle">Stored only on this phone</string>
+    <string name="settings_header_unlock">Unlock</string>
+    <string name="settings_header_privacy">Privacy</string>
+    <string name="settings_header_autofill">Autofill</string>
+    <string name="settings_header_sharing">Sharing</string>
+    <string name="settings_header_generator">Password generator</string>
+    <string name="settings_header_scanner">Scanner</string>
+    <string name="settings_header_look">Look</string>
+    <string name="settings_header_about">About</string>
+
+    <!-- About Page Strings -->
+    <string name="about_title">About</string>
+    <string name="about_made_by">Made by</string>
+    <string name="about_team_name">Team APW Labs</string>
+    <string name="about_team_description">The team that designs and builds Krypton.</string>
+    <string name="about_section_dev_team">Development team</string>
+    <string name="about_section_collaborators">Collaborators</string>
+    <string name="about_section_privacy">Privacy and security</string>
+    <string name="about_section_opensource">Open-source components</string>
+
+    <!-- Home Tab Strings -->
+    <string name="home_empty_title">Your vault is empty</string>
+    <string name="home_header_recent">Recent</string>
+    <string name="home_header_results">Results</string>
+
+    <!-- Vault Tab Strings -->
+    <string name="vault_filter_all">All</string>
+    <string name="vault_filter_favourites">Favourites</string>
+    <string name="vault_filter_recent">Recent</string>
 </resources>

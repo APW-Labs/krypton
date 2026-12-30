@@ -2,6 +2,8 @@
 
 package org.apwlabs.krypton
 
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -22,16 +24,18 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 enum class Tab(
-    val label: String, val icon: Int
+    @param:StringRes val labelRes: Int,
+    @param:DrawableRes val iconRes: Int
 ) {
-    Home(label = "Home", icon = R.drawable.ic_home),
-    Vault(label = "Vault", icon = R.drawable.ic_grid),
-    Security(label = "Security", icon = R.drawable.ic_shield),
-    Settings(label = "Settings", icon = R.drawable.ic_settings)
+    Home(labelRes = R.string.tab_home, iconRes = R.drawable.ic_home),
+    Vault(labelRes = R.string.tab_vault, iconRes = R.drawable.ic_grid),
+    Security(labelRes = R.string.tab_security, iconRes = R.drawable.ic_shield),
+    Settings(labelRes = R.string.tab_settings, iconRes = R.drawable.ic_settings)
 }
 
 @Composable
@@ -49,14 +53,14 @@ fun MainShell(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
                             onClick = { vm.tab = t },
                             icon = {
                                 Icon(
-                                    painter = painterResource(id = t.icon),
-                                    contentDescription = null,
+                                    painter = painterResource(id = t.iconRes),
+                                    contentDescription = stringResource(id = t.labelRes),
                                     modifier = Modifier.size(24.dp)
                                 )
                             },
                             label = {
                                 Text(
-                                    text = t.label,
+                                    text = stringResource(id = t.labelRes),
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
                                 )
                             },

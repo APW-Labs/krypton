@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -176,7 +177,7 @@ fun AboutPage(vm: VaultViewModel) {
                 onClick = { openUrl(context = context, url = "https://github.com/apwlabs") }
             )
 
-            SectionTitle(text = "Development team")
+            SectionTitle(text = stringResource(id = R.string.about_section_dev_team))
             contributors.forEach { person ->
                 DeveloperCard(
                     person = person,
@@ -184,15 +185,15 @@ fun AboutPage(vm: VaultViewModel) {
                 )
             }
 
-            SectionTitle(text = "Collaborators")
+            SectionTitle(text = stringResource(id = R.string.about_section_collaborators))
             CollaboratorCard(
                 onClick = { openUrl(context = context, url = "https://github.com/RisingOS-Revived") }
             )
 
-            SectionTitle(text = "Privacy and security")
+            SectionTitle(text = stringResource(id = R.string.about_section_privacy))
             GroupedRows(items = security)
 
-            SectionTitle(text = "Open-source components")
+            SectionTitle(text = stringResource(id = R.string.about_section_opensource))
             GroupedRows(items = libraries)
         }
     }
@@ -219,7 +220,7 @@ private fun TopRow(onBack: () -> Unit) {
             )
         }
         Text(
-            text = "About",
+            text = stringResource(id = R.string.about_title),
             modifier = Modifier.semantics { heading() },
             style = flex(size = 28, weight = 800, line = 33)
         )
@@ -333,10 +334,10 @@ private fun MadeByCard(onClick: () -> Unit) {
             verticalAlignment = Alignment.Top
         ) {
             Column(modifier = Modifier.weight(weight = 1f)) {
-                Text(text = "Made by", style = flex(size = 13, weight = 700, line = 15))
-                Text(text = "Team APW Labs", style = flex(size = 30, weight = 800, line = 36))
+                Text(text = stringResource(id = R.string.about_made_by), style = flex(size = 13, weight = 700, line = 15))
+                Text(text = stringResource(id = R.string.about_team_name), style = flex(size = 30, weight = 800, line = 36))
                 Spacer(modifier = Modifier.height(height = 6.dp))
-                Text(text = "The team that designs and builds Krypton.", style = flex(size = 14, weight = 400, line = 20))
+                Text(text = stringResource(id = R.string.about_team_description), style = flex(size = 14, weight = 400, line = 20))
             }
             Icon(
                 painter = painterResource(id = R.drawable.ic_open),
@@ -449,7 +450,6 @@ private fun CollaboratorCard(onClick: () -> Unit) {
     }
 }
 
-/* Decorative initial; hidden from screen readers because the name is beside it. */
 @Composable
 private fun Initial(
     letter: String,
