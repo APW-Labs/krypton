@@ -32,6 +32,17 @@ Most vault apps decrypt everything when you unlock. Krypton doesn't. Titles are 
 | **Activity log** | A tamper-evident record of what was viewed, copied or changed |
 | **Protection** | Locks when you leave, hides everything from screenshots and recents, no internet permission |
 
+## Screenshots
+
+<p align="center">
+  <img src="assets/screenshot_4.png" width="30%" alt="Vault Secure Dashboard" />
+  <img src="assets/screenshot_6.png" width="30%" alt="Bento Category Grid" />
+</p>
+
+<p align="center">
+  <a href="docs/screenshots.md"><b>View full screenshots gallery (17 screens) →</b></a>
+</p>
+
 ## How it works
 
 ```mermaid
@@ -95,6 +106,7 @@ tools/                        memory check scripts
 
 | | |
 |---|---|
+| [Screenshots](docs/screenshots.md) | Full app UI and screen gallery |
 | [Architecture](docs/architecture.md) | Layers, key hierarchy, screens |
 | [Security model](docs/security-model.md) | What is and isn't protected |
 | [Glossary](docs/glossary.md) | Every term in plain language |
