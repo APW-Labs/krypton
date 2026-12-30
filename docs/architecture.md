@@ -79,11 +79,14 @@ flowchart LR
 
 ```text
 app/src/main
-├── cpp/                      libsodium bridge: Argon2id and SecureKey
+├── cpp/                  libsodium bridge: Argon2id and SecureKey
 └── java/org/apwlabs/krypton
-    ├── crypto/               key wrapping, item and file encryption, input rules
-    ├── data/                 encrypted index, secrets, files, activity log, templates
-    ├── scan/                 camera, corner detection, straightening
-    ├── ui/                   theme, card artwork, splash
-    └── *.kt                  screens, VaultViewModel, settings
+    ├── access/           secure spaces, dial receiver, tile service
+    ├── autofill/         autofill service, form reader & matcher
+    ├── crypto/           key wrapping, item and file encryption, input rules
+    ├── data/             encrypted index, secrets, files, activity log, templates
+    ├── scan/             camera, corner detection, straightening
+    ├── share/            direct share receiver, share queue & shortcuts
+    ├── ui/               theme, card artwork, splash
+    └── *.kt              screens, VaultViewModel, settings
 ```

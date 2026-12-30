@@ -108,7 +108,8 @@ Krypton is honest about its limits: a rooted phone, a keylogger or a forgotten p
 
 - [x] Vault, dashboard, passwords, links, cards, IDs, documents, scanner, activity log
 - [x] Master key in guarded native memory
-- [ ] Strings moved to `strings.xml` for translation
+- [x] Strings moved to `strings.xml` for translation
+- [x] Direct Share integration and Quick Save links
 - [ ] Continuous integration
 - [ ] Accessibility pass
 - [ ] Release signing and shrinking

@@ -16,6 +16,9 @@ All notable changes are listed here. The format follows [Keep a Changelog](https
 - Document scanner with automatic corner detection, adjustable corners and three looks
 - Activity log that detects tampering and rollback
 - Autofill service that fills and saves logins in other apps, with strict domain matching
+- Direct Share integration and Quick Save links from external apps
+- Extracted user-facing UI strings to `strings.xml` for localization
+- Redesigned About page with external link integration and Team RisingOS Material 3 Expressive bottom sheet
 - Master key held in guarded native memory
 - Memory checks for native and Java memory
 - Pure-black dark theme and a dark style option
