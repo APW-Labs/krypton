@@ -22,24 +22,27 @@ import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
+import org.apwlabs.krypton.access.Disguise
+import org.apwlabs.krypton.root.RootPrompt
 import org.apwlabs.krypton.share.ShareShortcut
 import org.apwlabs.krypton.ui.splash.SplashScreen
 import org.apwlabs.krypton.ui.theme.KryptonTheme
 
-class MainActivity : FragmentActivity() {
+open class MainActivity : FragmentActivity() {
     private val vm: VaultViewModel by viewModels()
 
     override fun onCreate(state: Bundle?) {
         installSplashScreen()
         super.onCreate(state)
-        ShareShortcut.publish(applicationContext)
+        if (vm.access.disguise == Disguise.Krypton) ShareShortcut.publish(applicationContext)
+        else ShareShortcut.remove(applicationContext)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (Build.VERSION.SDK_INT >= 31) window.setHideOverlayWindows(true)
         window.decorView.filterTouchesWhenObscured = true
         if (Build.VERSION.SDK_INT >= 26) window.decorView.importantForAutofill =
             View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
         setContent {
-            var splash by rememberSaveable { mutableStateOf(true) }
+            var splash by rememberSaveable { mutableStateOf(vm.access.disguise == Disguise.Krypton) }
             LaunchedEffect(splash) {
                 val dark = SystemBarStyle.dark(Color.TRANSPARENT)
                 if (splash) enableEdgeToEdge(dark, dark) else enableEdgeToEdge()
@@ -49,9 +52,10 @@ class MainActivity : FragmentActivity() {
             }
             KryptonTheme(dark, vm.settings.flag(Pref.Dynamic), vm.settings[Pref.DarkStyle]) {
                 Crossfade(splash, animationSpec = tween(600), label = "launch") {
-                    if (it) SplashScreen { splash = false } else VaultScreen(
-                        vm, ::biometric, ::reauth
-                    )
+                    if (it) SplashScreen { splash = false } else {
+                        VaultScreen(vm, ::biometric, ::reauth)
+                        if (vm.access.disguise == Disguise.Krypton) RootPrompt(vm.access)
+                    }
                 }
             }
         }

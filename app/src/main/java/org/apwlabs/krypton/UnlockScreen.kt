@@ -40,6 +40,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import org.apwlabs.krypton.access.PictureUnlockButton
 import java.util.Calendar
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -145,6 +146,7 @@ fun UnlockScreen(
                     shapes = ButtonDefaults.shapes()
                 ) { Text(text = "Use biometrics", style = MaterialTheme.typography.titleMedium) }
             }
+            PictureUnlockButton(vm)
             Text(
                 text = "Encrypted on this phone. No internet access.",
                 modifier = Modifier

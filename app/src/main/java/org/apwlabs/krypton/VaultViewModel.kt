@@ -27,7 +27,10 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.apwlabs.krypton.access.Access
+import org.apwlabs.krypton.access.Disguise
 import org.apwlabs.krypton.autofill.HostMatch
+import org.apwlabs.krypton.crypto.QuickUnlock
 import org.apwlabs.krypton.crypto.CardRules
 import org.apwlabs.krypton.crypto.DocCrypto
 import org.apwlabs.krypton.crypto.IdRules
@@ -69,6 +72,9 @@ sealed interface Page {
 
     //    data object Settings : Page
     data object About : Page
+    data object UnlockStyles : Page
+    data object HiddenAccess : Page
+    data object SecureSpaces : Page
     data object Activity : Page
     data object Add : Page
 
@@ -80,10 +86,19 @@ sealed interface Page {
     data class Category(val kind: Kind) : Page
 }
 
+enum class UnlockStyle(val label: String, val summary: String) {
+    Standard("Standard", "Master password or fingerprint"),
+    Calculator("Calculator", "The app looks and works like a calculator"),
+    Picture("Picture password", "Tap 4 points on your own photo")
+}
+
 class VaultViewModel(
     app: Application
 ) : AndroidViewModel(application = app) {
     private val keys = VaultKeys(app)
+    private val quick = QuickUnlock(app)
+    private var quickVersion by mutableIntStateOf(0)
+    val access = Access(app)
     private val prefs = app.getSharedPreferences("throttle", 0)
 
     private var master: SecureKey? = null
@@ -302,6 +317,7 @@ class VaultViewModel(
 
     private fun open(key: ByteArray): Unit {
         prefs.edit { clear() }
+        quick.resetAttempts()
 
         if (!foreground) {
             key.fill(0)
@@ -802,6 +818,114 @@ class VaultViewModel(
     fun toggleFavourite(item: Item) {
         index?.setFavourite(item.id, !item.fav)
         dataVersion++
+    }
+
+    fun quickEnabled(method: QuickUnlock.Method): Boolean {
+        quickVersion
+        return quick.enabled(method)
+    }
+
+    fun quickImage(): ByteArray? = quick.image()
+
+    fun quickOffsets(): ByteArray? = quick.extra(QuickUnlock.Method.Picture)
+
+    fun removeQuick(method: QuickUnlock.Method) {
+        quick.remove(method)
+        quickVersion++
+    }
+
+    fun enrollQuick(
+        method: QuickUnlock.Method,
+        secret: ByteArray,
+        extra: ByteArray = ByteArray(0),
+        image: ByteArray? = null,
+        onDone: (Boolean) -> Unit
+    ) {
+        val raw = master?.export() ?: run { secret.fill(0); onDone(false); return }
+        viewModelScope.launch {
+            val ok = try {
+                withContext(Dispatchers.Default + NonCancellable) {
+                    if (image != null) quick.saveImage(image)
+                    quick.save(method, secret, raw, extra)
+                }
+                true
+            } catch (e: Exception) {
+                false
+            } finally {
+                raw.fill(0)
+                secret.fill(0)
+            }
+            quickVersion++
+            onDone(ok)
+        }
+    }
+
+    fun quickUnlock(method: QuickUnlock.Method, secret: ByteArray, quiet: Boolean = false) {
+        if (busy) {
+            secret.fill(0)
+            return
+        }
+        busy = true
+        message = null
+        viewModelScope.launch {
+            try {
+                val key = withContext(Dispatchers.Default + NonCancellable) { quick.open(method, secret) }
+                if (key != null) {
+                    open(key)
+                } else if (!quiet) {
+                    journal.record(AuditEvent.UnlockFailed)
+                    message = if (quick.enabled(method)) "The points didn't match"
+                    else "Picture password removed. Use your master password."
+                }
+            } catch (e: Exception) {
+                if (!quiet) message = "Couldn't open the vault"
+            } finally {
+                secret.fill(0)
+                quickVersion++
+                busy = false
+            }
+        }
+    }
+
+    val unlockStyle: UnlockStyle
+        get() = when {
+            access.disguise == Disguise.Calculator -> UnlockStyle.Calculator
+            quickEnabled(QuickUnlock.Method.Picture) -> UnlockStyle.Picture
+            else -> UnlockStyle.Standard
+        }
+
+    fun chooseStandard() {
+        removeQuick(QuickUnlock.Method.Code)
+        removeQuick(QuickUnlock.Method.Picture)
+        if (access.disguise == Disguise.Calculator) access.changeDisguise(Disguise.Krypton)
+    }
+
+    fun chooseCalculator(code: String, onDone: (Boolean) -> Unit) =
+        enrollQuick(QuickUnlock.Method.Code, code.toByteArray()) { saved ->
+            if (saved) {
+                removeQuick(QuickUnlock.Method.Picture)
+                access.changeDisguise(Disguise.Calculator)
+            }
+            onDone(saved)
+        }
+
+    fun choosePicture(secret: ByteArray, offsets: ByteArray, image: ByteArray, onDone: (Boolean) -> Unit) =
+        enrollQuick(QuickUnlock.Method.Picture, secret, offsets, image) { saved ->
+            if (saved) {
+                removeQuick(QuickUnlock.Method.Code)
+                if (access.disguise == Disguise.Calculator) access.changeDisguise(Disguise.Krypton)
+            }
+            onDone(saved)
+        }
+
+    private fun keepOneStyle() {
+        if (access.disguise == Disguise.Calculator) quick.remove(QuickUnlock.Method.Picture)
+        else quick.remove(QuickUnlock.Method.Code)
+    }
+
+    init {
+        keepOneStyle()
+        access.applyComponents()
     }
 
     override fun onCleared() = lock()

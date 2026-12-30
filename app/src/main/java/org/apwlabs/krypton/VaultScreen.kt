@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import org.apwlabs.krypton.access.LockedGate
 import java.nio.CharBuffer
 
 internal fun TextFieldState.utf8(): ByteArray {
@@ -63,7 +64,7 @@ fun VaultScreen(vm: VaultViewModel, biometric: (Boolean) -> Unit, reauth: () -> 
         }) { screen ->
             when (screen) {
                 Screen.Setup -> SetupFlow(vm)
-                Screen.Locked -> UnlockScreen(vm, biometric)
+                Screen.Locked -> LockedGate(vm, biometric)
                 Screen.Unlocked -> Pages(vm, biometric, reauth)
             }
         }
