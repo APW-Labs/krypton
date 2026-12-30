@@ -59,7 +59,7 @@ One master key, locked by your password and by the phone's secure hardware. Ever
 ## Getting started
 
 ```bash
-git clone https://github.com/APW-Labs/krypton
+git clone https://github.com/apwlabs/krypton
 cd Krypton
 ./gradlew installDebug
 ```
