@@ -133,6 +133,10 @@ Krypton is honest about its limits: a rooted phone, a keylogger or a forgotten p
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and the [changelog](CHANGELOG.md).
 
+## Special Thanks
+
+Special thanks to **[Team RisingOS](https://github.com/RisingOS-Revived)** for their official collaboration, refined design inspiration, and partnership in making Krypton beautiful and polished.
+
 ## Built with
 
 [libsodium](https://libsodium.org), [SQLCipher](https://www.zetetic.net/sqlcipher/), [OpenCV](https://opencv.org), [CameraX](https://developer.android.com/media/camera/camerax) [Material Design 3](https://m3.material.io), and the fingerprint icon from [Lucide](https://lucide.dev) (ISC license).
