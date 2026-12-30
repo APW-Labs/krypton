@@ -1,5 +1,6 @@
 @file:OptIn(
-    androidx.compose.foundation.layout.ExperimentalLayoutApi::class
+    androidx.compose.foundation.layout.ExperimentalLayoutApi::class,
+    androidx.compose.material3.ExperimentalMaterial3Api::class
 )
 
 package org.apwlabs.krypton
@@ -23,19 +24,25 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -154,6 +161,7 @@ fun AboutPage(vm: VaultViewModel) {
     val context = LocalContext.current
     val info = remember { context.packageManager.getPackageInfo(context.packageName, 0) }
     val version = "${info.versionName ?: "1.0"} (${PackageInfoCompat.getLongVersionCode(info)})"
+    var showRisingSheet by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = AboutColors.Background,
@@ -187,7 +195,7 @@ fun AboutPage(vm: VaultViewModel) {
 
             SectionTitle(text = stringResource(id = R.string.about_section_collaborators))
             CollaboratorCard(
-                onClick = { openUrl(context = context, url = "https://github.com/RisingOS-Revived") }
+                onClick = { showRisingSheet = true }
             )
 
             SectionTitle(text = stringResource(id = R.string.about_section_privacy))
@@ -195,6 +203,144 @@ fun AboutPage(vm: VaultViewModel) {
 
             SectionTitle(text = stringResource(id = R.string.about_section_opensource))
             GroupedRows(items = libraries)
+        }
+    }
+
+    if (showRisingSheet) {
+        RisingOSBottomSheet(
+            onDismiss = { showRisingSheet = false },
+            onOpenUrl = { url ->
+                showRisingSheet = false
+                openUrl(context = context, url = url)
+            }
+        )
+    }
+}
+
+@Composable
+private fun RisingOSBottomSheet(
+    onDismiss: () -> Unit,
+    onOpenUrl: (String) -> Unit
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = AboutColors.Surface,
+        contentColor = AboutColors.OnBackground,
+        dragHandle = {
+            BottomSheetDefaults.DragHandle(
+                color = AboutColors.OnVariant
+            )
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 24.dp, end = 24.dp, bottom = 32.dp, top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(space = 16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(space = 14.dp)
+            ) {
+                Initial(
+                    letter = "R",
+                    width = 48.dp,
+                    height = 48.dp,
+                    shape = CircleShape,
+                    container = AboutColors.OnBlue,
+                    content = AboutColors.BlueInk,
+                    style = flex(size = 22, weight = 800, line = 26)
+                )
+                Column(modifier = Modifier.weight(weight = 1f)) {
+                    Text(
+                        text = "Team RisingOS",
+                        style = flex(size = 22, weight = 800, line = 26)
+                    )
+                    Text(
+                        text = "Choose destination to open",
+                        color = AboutColors.OnVariant,
+                        style = flex(size = 14, weight = 400, line = 18)
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(space = 10.dp)) {
+                DestinationOption(
+                    title = "GitHub Organisation",
+                    subtitle = "https://github.com/RisingOS-Revived/",
+                    iconRes = R.drawable.ic_open,
+                    iconContainer = AboutColors.Blue,
+                    iconContent = AboutColors.OnBlue,
+                    onClick = { onOpenUrl("https://github.com/RisingOS-Revived/") }
+                )
+                DestinationOption(
+                    title = "Telegram Channel",
+                    subtitle = "https://t.me/RisingRevived",
+                    iconRes = R.drawable.ic_open,
+                    iconContainer = AboutColors.Purple,
+                    iconContent = AboutColors.OnPurple,
+                    onClick = { onOpenUrl("https://t.me/RisingRevived") }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DestinationOption(
+    title: String,
+    subtitle: String,
+    iconRes: Int,
+    iconContainer: Color,
+    iconContent: Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(size = 20.dp),
+        color = AboutColors.SurfaceHigh,
+        contentColor = AboutColors.OnBackground
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(space = 14.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(size = 42.dp)
+                    .background(color = iconContainer, shape = RoundedCornerShape(size = 14.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(id = iconRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(size = 20.dp),
+                    tint = iconContent
+                )
+            }
+            Column(modifier = Modifier.weight(weight = 1f)) {
+                Text(text = title, style = flex(size = 16, weight = 700, line = 20))
+                Text(
+                    text = subtitle,
+                    color = AboutColors.OnVariant,
+                    style = flex(size = 12, weight = 400, line = 15)
+                )
+            }
+            Icon(
+                painter = painterResource(id = R.drawable.ic_open),
+                contentDescription = null,
+                modifier = Modifier.size(size = 18.dp),
+                tint = AboutColors.OnVariant
+            )
         }
     }
 }
@@ -433,7 +579,7 @@ private fun CollaboratorCard(onClick: () -> Unit) {
                 }
                 Icon(
                     painter = painterResource(id = R.drawable.ic_open),
-                    contentDescription = "Open Team RisingOS GitHub",
+                    contentDescription = "Open Team RisingOS options",
                     modifier = Modifier.size(size = 20.dp),
                     tint = AboutColors.OnBlue
                 )
