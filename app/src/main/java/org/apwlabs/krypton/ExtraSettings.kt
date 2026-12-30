@@ -23,7 +23,7 @@ fun ExtraSettings(vm: VaultViewModel) {
         )
         if (vm.access.mainUser) SettingRow(
             icon = R.drawable.ic_shield_check,
-            title = "Secure space (root)",
+            title = "Secure space Experimental",
             summary = if (vm.access.rootEnabled) "Root features on" else "Off",
             trailing = { Chevron() },
             onClick = { vm.page = Page.SecureSpaces }
