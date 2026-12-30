@@ -1,5 +1,3 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
-
 package org.apwlabs.krypton.share
 
 import android.content.ClipboardManager
@@ -21,6 +19,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -45,6 +44,7 @@ import org.apwlabs.krypton.autofill.Message
 import org.apwlabs.krypton.autofill.VaultSessionActivity
 import org.apwlabs.krypton.privateKeyboard
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 class ShareReceiverActivity : VaultSessionActivity() {
     private lateinit var shared: SharedText.Parsed
 
@@ -58,10 +58,16 @@ class ShareReceiverActivity : VaultSessionActivity() {
         val url = shared.url
 
         if (url != null && vm.screen == Screen.Locked && vm.settings.flag(Pref.ShareQuickSave) &&
-            ShareQueue.add(c = this, item = ShareQueue.Item(url, shared.title, shared.notes))
+            ShareQueue.add(
+                c = this,
+                item = ShareQueue.Item(url = url, title = shared.title, notes = shared.notes)
+            )
         ) {
-            Toast.makeText(this, "Saved. Krypton will add it when you unlock.", Toast.LENGTH_LONG)
-                .show()
+            Toast.makeText(
+                this,
+                "Saved. Krypton will add it when you unlock.",
+                Toast.LENGTH_LONG
+            ).show()
             finish()
             return
         }
@@ -77,10 +83,9 @@ class ShareReceiverActivity : VaultSessionActivity() {
 
                 Screen.Setup -> Message(
                     text = "Create your vault in Krypton first.",
-                    action = "Close"
-                ) {
-                    finish()
-                }
+                    action = "Close",
+                    onAction = { finish() }
+                )
 
                 Screen.Unlocked ->
                     if (url != null) {
@@ -91,7 +96,7 @@ class ShareReceiverActivity : VaultSessionActivity() {
                                     title = shared.title,
                                     tags = "shared",
                                     address = url,
-                                    shared.notes
+                                    notes = shared.notes
                                 )
                                 Toast.makeText(
                                     this@ShareReceiverActivity,
@@ -104,16 +109,22 @@ class ShareReceiverActivity : VaultSessionActivity() {
                         Box(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
-                        ) { LoadingIndicator() }
-                    } else {
-                        LinkEditor(vm = vm, initial = shared.notes) {
-                            Toast.makeText(
-                                this@ShareReceiverActivity,
-                                "Saved to Krypton",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            finish()
+                        ) {
+                            LoadingIndicator()
                         }
+                    } else {
+                        LinkEditor(
+                            vm = vm,
+                            initial = shared.notes,
+                            onSaved = {
+                                Toast.makeText(
+                                    this@ShareReceiverActivity,
+                                    "Saved to Krypton",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                finish()
+                            }
+                        )
                     }
             }
         }
@@ -123,10 +134,13 @@ class ShareReceiverActivity : VaultSessionActivity() {
 @Composable
 private fun LinkEditor(vm: VaultViewModel, initial: String, onSaved: () -> Unit) {
     val context = LocalContext.current
-    val c = MaterialTheme.colorScheme
-    val address = remember { TextFieldState(initial) }
+    val colorScheme = MaterialTheme.colorScheme
+    val address = remember { TextFieldState(initialText = initial) }
     var error by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(address.text.length) { vm.touch(); error = null }
+    LaunchedEffect(address.text.length) {
+        vm.touch()
+        error = null
+    }
 
     Column(
         modifier = Modifier
@@ -134,34 +148,56 @@ private fun LinkEditor(vm: VaultViewModel, initial: String, onSaved: () -> Unit)
             .safeDrawingPadding()
             .imePadding()
             .padding(all = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(space = 16.dp)
     ) {
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(height = 24.dp))
         Text(text = "Save a link", style = MaterialTheme.typography.headlineLarge)
-        Text(text = "Paste or type a web address.", color = c.onSurfaceVariant)
+        Text(text = "Paste or type a web address.", color = colorScheme.onSurfaceVariant)
         OutlinedTextField(
-            state = address, modifier = Modifier.fillMaxWidth(), label = { Text("Web address") },
-            isError = error != null, supportingText = error?.let { { Text(it) } },
-            keyboardOptions = privateKeyboard, lineLimits = TextFieldLineLimits.SingleLine
+            state = address,
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text(text = "Web address") },
+            isError = error != null,
+            supportingText = error?.let { err -> { Text(text = err) } },
+            keyboardOptions = privateKeyboard,
+            lineLimits = TextFieldLineLimits.SingleLine
         )
-        TextButton(onClick = {
-            val clip = context.getSystemService(ClipboardManager::class.java).primaryClip
-            val pasted =
-                clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
-            if (!pasted.isNullOrBlank()) address.setTextAndPlaceCursorAtEnd(pasted.trim())
-        }) { Text("Paste from clipboard") }
+        TextButton(
+            onClick = {
+                val clip = context.getSystemService(ClipboardManager::class.java).primaryClip
+                val pasted =
+                    clip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
+                if (!pasted.isNullOrBlank()) {
+                    address.setTextAndPlaceCursorAtEnd(pasted.trim())
+                }
+            }
+        ) {
+            Text(text = "Paste from clipboard")
+        }
         Spacer(modifier = Modifier.weight(1f))
         Button(
             onClick = {
                 val parsed = SharedText.fromTyped(input = address.text.toString())
                 val link = parsed.url
-                if (link == null) error = "That doesn't look like a web address"
-                else vm.saveLink(parsed.title, "shared", link, parsed.notes)
-                    .let { problem -> if (problem != null) error = problem else onSaved() }
+                if (link == null) {
+                    error = "That doesn't look like a web address"
+                } else {
+                    val problem = vm.saveLink(
+                        title = parsed.title,
+                        tags = "shared",
+                        address = link,
+                        notes = parsed.notes
+                    )
+                    if (problem != null) {
+                        error = problem
+                    } else {
+                        onSaved()
+                    }
+                }
             },
             modifier = Modifier
                 .fillMaxWidth()
-                .height(56.dp),
+                .height(height = 56.dp),
             enabled = address.text.isNotBlank(),
             shapes = ButtonDefaults.shapes()
         ) {
