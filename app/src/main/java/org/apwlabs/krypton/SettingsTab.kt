@@ -237,6 +237,8 @@ fun SettingsTab(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
             }
         }
 
+        item { ExtraSettings(vm) }
+
         item {
             Header(text = "Sharing")
             Group {
@@ -334,6 +336,8 @@ fun SettingsTab(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
         }
     }
 
+    vm.message?.let { Notice(it) { vm.message = null } }
+
     if (confirmWipe) {
         AlertDialog(
             onDismissRequest = { confirmWipe = false },
@@ -412,7 +416,7 @@ fun SettingsTab(vm: VaultViewModel, biometric: (Boolean) -> Unit) {
 }
 
 @Composable
-private fun SettingRow(
+internal fun SettingRow(
     icon: Int,
     title: String,
     summary: String,
@@ -452,7 +456,7 @@ private fun InfoRow(icon: Int, title: String, summary: String) = SettingRow(
 )
 
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     icon: Int,
     title: String,
     summary: String,

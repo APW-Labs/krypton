@@ -8,4 +8,6 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
     <color name="splash_bg">#FF14070A</color>
+    <color name="ic_calc_background">#FF37474F</color>
+    <color name="ic_notes_background">#FFF9A825</color>
 </resources>

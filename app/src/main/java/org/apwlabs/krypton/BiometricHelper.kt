@@ -11,6 +11,13 @@ fun FragmentActivity.promptBiometric(vm: VaultViewModel, enroll: Boolean) {
         override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
             result.cryptoObject?.cipher?.let { vm.onBiometric(it, enroll) }
         }
+
+        override fun onAuthenticationError(code: Int, message: CharSequence) {
+            val dismissed = code == BiometricPrompt.ERROR_NEGATIVE_BUTTON ||
+                    code == BiometricPrompt.ERROR_USER_CANCELED ||
+                    code == BiometricPrompt.ERROR_CANCELED
+            if (!dismissed) vm.message = message.toString()
+        }
     }
     val info = BiometricPrompt.PromptInfo.Builder()
         .setTitle(if (enroll) "Turn on biometric unlock" else "Unlock vault")

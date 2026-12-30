@@ -28,6 +28,9 @@ fun Pages(vm: VaultViewModel, biometric: (Boolean) -> Unit, reauth: () -> Unit) 
             is Page.Category -> CategoryPage(vm, page.kind)
             Page.Add -> AddPage(vm)
             Page.About -> AboutPage(vm)
+            Page.UnlockStyles -> UnlockStylePage(vm)
+            Page.HiddenAccess -> HiddenAccessPage(vm)
+            Page.SecureSpaces -> SecureSpacePage(vm)
             Page.Activity -> ActivityPage(vm)
         }
     }
